@@ -12,7 +12,19 @@ Mint).
 - Design and flowchart: [docs/design.md](docs/design.md)
 - Art, sound and sources: [CREDITS.md](CREDITS.md)
 
-## Install (Linux Mint / Ubuntu)
+## Install with kidgames (the kid's laptop)
+
+It's in the [kidgames](https://github.com/DobrowneyT/kidnet/tree/main/games) catalog as
+`klondike` (kind `git`; `kidgames.game` here says what it needs and how to start it):
+
+```bash
+sudo kidgames install klondike    # download, install python3-pygame
+kidgames test klondike            # try it (as yourself)
+sudo kidgames publish klondike    # icon on the kid's desktop
+sudo kidgames update klondike     # later: get the newest version
+```
+
+## Install on its own (Linux Mint / Ubuntu)
 
 ```bash
 git clone https://github.com/DobrowneyT/klondike-bound.git
