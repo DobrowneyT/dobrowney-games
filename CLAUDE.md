@@ -98,13 +98,43 @@ wants mini-games (side-scrolling hunting with small and big game, fishing by cas
 and reeling with the mouse, river rapids), short unskippable cut-scenes between places,
 spoken dialogue. All of this is in the issues.
 
-Open questions for the owner: can party members die (now: yes, "buried beside the
-trail") or should they "go home sick"? Should the player choose the party size?
-
 ## Issue labels
 
-`game:klondike`, `launchpad`, `core`, `new-game`, `feature`, `bug`, `art-sound`,
-`playtester`, `question`.
+Workflow labels (every open issue has exactly one):
+
+- `triage`: not fully specified yet. Don't start it; the open questions are listed below.
+  When the owner answers, update the issue body, swap the label to `ready-for-agent`, and
+  remove the question from this file.
+- `ready-for-agent`: fully specified; pick these up (lowest number in the milestone order
+  below first).
+- `owner-action`: a hands-on step for the owner on a real machine; write the commands.
+
+Topic labels: `game:klondike`, `launchpad`, `core`, `mini-game`, `new-game`, `feature`,
+`bug`, `art-sound`, `playtester`, `question`.
+
+## Waiting on the owner (`triage` issues, 2026-11-29)
+
+Ask these when the owner is around; don't guess.
+
+- **#4 portraits**: how should the 26 invented people get pictures? Options: public-domain
+  photos of unnamed 1897–98 stampeders (Library of Congress has many) matched to
+  characters; pixel art drawn by the agent in code; or AI-generated images the owner makes
+  (only if that tool's terms allow public CC0-style use). Real people: public-domain photos.
+  Party portraits: pick from a set when naming the party?
+- **#9 things to do on the train**: which of the listed ideas (talk to passengers, prairie
+  town stop, conductor, window weather, card/guessing game, map seller, con man), and how
+  many stops?
+- **#12 spoken dialogue**: Piper only, or family recordings too? Family voices in this
+  public repo would break the privacy rule, so recordings would have to stay out of the
+  repo (installed separately on the laptop). Each Piper voice model has its own licence:
+  list the chosen voices and licences for approval before generating.
+- **#13 playable Dawson summer**: how long (minutes of play), which activities first
+  (claim, business, gold panning), and what ends it? Write `docs/klondike-dawson.md` as a
+  short design for the owner to approve, then mark it ready.
+- **#15 can travellers die?** and **#16 choose the party size?**: owner's answer needed.
+- **#18–#24 new games**: each needs a one-page design (`docs/<id>-design.md`: goal,
+  what the kid learns, main screens, the first playable slice) agreed with the owner before
+  code. Ask which game comes next.
 
 ## Next tasks, in order
 
