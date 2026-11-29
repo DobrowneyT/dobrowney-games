@@ -22,6 +22,9 @@ def test_kidgames_file_lists_every_game():
                  if "=" in l and not l.startswith("#"))
     assert lines["games"].split() == ["launchpad"] + [g.id for g in games.GAMES]
     assert lines["run"] == "python3 -m dobrowney"
+    assert lines["title.launchpad"] == "Dobrowney Games"
+    for g in games.GAMES:
+        assert lines[f"title.{g.id}"] == g.title
 
 
 def test_ids_are_kidgames_names():
