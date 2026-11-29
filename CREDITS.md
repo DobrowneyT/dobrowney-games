@@ -17,6 +17,7 @@ numbers (prices, speeds, chances) are simplified for play.
 | `assets/klondike/icon.png`, `assets/launchpad/icon.png` | Drawn in code for these games | Same as the games |
 | Map | Drawn in code from place coordinates | Same as the game |
 | Font | DejaVu Serif, installed by the system (`fonts-dejavu-core`) | Bitstream Vera / public domain |
+| `tests/core/data/tone.ogg` (test file, not in the games) | A 440 Hz tone made with ffmpeg's sine generator for these tests | Same as the games |
 
 Planned additions will be listed here with their source and licence before they are
 committed: 1897–98 maps from the Library of Congress (public domain), period

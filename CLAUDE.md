@@ -44,10 +44,13 @@ starts them. Python + Pygame, fully offline, made for an old Linux laptop.
 dobrowney/__main__.py       python3 -m dobrowney [GAME] [--window] [--list]
 dobrowney/games/__init__.py GAMES: id, title, tagline, ages, subjects (the registry)
 dobrowney/core/             shared: widgets.py (colours, fonts, Button, TextField, text),
-                            saves.py (~/.local/share/dobrowney-games/GAME), assets.py
+                            saves.py (~/.local/share/dobrowney-games/GAME), assets.py,
+                            audio.py (effects, loops, music, M = mute), settings.py
+                            (~/.local/share/dobrowney-games/settings.json, all games)
 dobrowney/launchpad/app.py  the picker; runs each game as its own process
 dobrowney/games/klondike/   world, people, events, engine, state, autoplay (rules) + ui/
-assets/GAME/                icon.png (+ images, sounds); assets/launchpad/icon.png
+assets/GAME/                icon.png, sounds/*.ogg, music/*.ogg; assets/launchpad/icon.png
+tools/                      developer scripts (not run by the games), e.g. building sounds
 tests/GAME/, tests/core/, tests/launchpad/, tests/test_registry.py
 kidgames.game               packages=, run=, games= for kidgames (kept in sync by a test)
 install.sh                  standalone install to /opt/dobrowney-games (non-kidgames)

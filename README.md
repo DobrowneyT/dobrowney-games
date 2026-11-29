@@ -19,7 +19,8 @@ python3 -m dobrowney --list       # game ids
 # add --window for a window instead of full screen
 ```
 
-**Esc** always offers *Save and quit*; **F11** toggles full screen. Saves go to
+**Esc** always offers *Save and quit*; **F11** toggles full screen; **M** turns the
+sound off and on (in every game). Saves go to
 `~/.local/share/dobrowney-games/GAME/`, never into the game folder.
 
 ## Install on the kids' laptop (kidgames)
@@ -51,11 +52,13 @@ python3 -m venv .venv && .venv/bin/pip install pygame==2.5.2 pytest
 dobrowney/
   __main__.py        python3 -m dobrowney [GAME]
   games/__init__.py  the list of games (GameInfo)
-  core/              shared by every game: widgets (fonts, buttons, text), saves, assets
+  core/              shared by every game: widgets (fonts, buttons, text), saves, assets,
+                     audio (sound effects, loops, music), settings
   launchpad/         the game picker
   games/klondike/    one game: rules (no graphics) + ui/
 assets/GAME/         images and sounds, one folder per game (CREDITS.md lists every file)
 tests/GAME/          tests per game; tests/core, tests/launchpad
+tools/               developer scripts, e.g. tools/make_klondike_sounds.py
 ```
 
 Pygame 2.5.2 / Python 3.12 are the versions in Linux Mint 22 (Ubuntu 24.04), the target.
