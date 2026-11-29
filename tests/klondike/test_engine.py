@@ -3,9 +3,9 @@ from datetime import date
 
 import pytest
 
-from klondike_bound import engine, events, world
-from klondike_bound.engine import Refused
-from klondike_bound.state import new_game
+from dobrowney.games.klondike import engine, events, world
+from dobrowney.games.klondike.engine import Refused
+from dobrowney.games.klondike.state import new_game
 
 
 def game(**supplies):

@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from klondike_bound import autoplay, engine, state
+from dobrowney.games.klondike import autoplay, engine, state
 
 
 def test_save_and_load_round_trip(tmp_path):
@@ -29,7 +29,16 @@ def test_bad_save_files_are_ignored(tmp_path):
 
 def test_default_save_place_is_per_user(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
-    assert state.save_path() == tmp_path / "klondike-bound" / "save.json"
+    assert state.save_path() == tmp_path / "dobrowney-games" / "klondike" / "save.json"
+
+
+def test_an_old_klondike_bound_save_is_moved(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    old = tmp_path / "klondike-bound"
+    old.mkdir()
+    state.save(autoplay.play("white_pass", 0), old / "save.json")
+    assert state.load() is not None
+    assert not old.exists()
 
 
 def test_blank_names_get_defaults():

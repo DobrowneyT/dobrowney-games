@@ -1,15 +1,16 @@
 [project]
-name = "klondike-bound"
-version = "0.1.0"
-description = "An educational trail game set in the 1897-98 Klondike Gold Rush"
+name = "dobrowney-games"
+version = "0.2.0"
+description = "Original educational games for kids, with a shared launch pad"
 requires-python = ">=3.10"
 dependencies = ["pygame>=2.1"]
 
 [project.scripts]
-klondike-bound = "klondike_bound.__main__:main"
+dobrowney-games = "dobrowney.__main__:main"
 
-[tool.setuptools]
-packages = ["klondike_bound", "klondike_bound.ui"]
+[tool.setuptools.packages.find]
+include = ["dobrowney*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--import-mode=importlib"

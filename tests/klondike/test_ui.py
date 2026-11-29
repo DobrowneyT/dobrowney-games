@@ -7,9 +7,9 @@ os.environ["SDL_AUDIODRIVER"] = "dummy"
 import pygame  # noqa: E402
 import pytest  # noqa: E402
 
-from klondike_bound import autoplay, state  # noqa: E402
-from klondike_bound.ui import screens  # noqa: E402
-from klondike_bound.ui.app import App  # noqa: E402
+from dobrowney.games.klondike import autoplay, state  # noqa: E402
+from dobrowney.games.klondike.ui import screens  # noqa: E402
+from dobrowney.games.klondike.ui.app import App  # noqa: E402
 
 
 @pytest.fixture

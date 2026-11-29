@@ -9,7 +9,7 @@ import pygame
 from .. import engine, world
 from ..people import people_at
 from ..state import FOOD_PER_DAY, PACES, RATIONS, diary_text, new_game
-from . import widgets as w
+from dobrowney.core import widgets as w
 from .mapview import MapView
 
 if TYPE_CHECKING:

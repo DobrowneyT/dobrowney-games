@@ -1,58 +1,61 @@
-# Klondike Bound
+# Dobrowney Games
 
-An educational trail game set in the 1897–98 Klondike Gold Rush. Leave Winnipeg with
-your party, choose your way north (the White Pass or Chilkoot from Skagway, the
-all-Canadian Ashcroft Trail or Stikine River, or the long routes from Edmonton), keep a
-diary, collect the stories of the people you meet, and try to strike it rich in Dawson
-City (or die trying).
+Original educational games for kids, and a launch pad that starts them. Python + Pygame,
+made to run fully offline on an old Linux laptop.
 
-Python + Pygame. Runs fully offline on old hardware (made for a 2010 laptop with Linux
-Mint).
+| Game | | |
+| --- | --- | --- |
+| **Klondike Bound** | Winnipeg to the gold fields, 1897: choose your route north, keep a diary, collect stories, strike it rich (or not) | [design](docs/klondike-design.md) |
 
-- Design and flowchart: [docs/design.md](docs/design.md)
-- Art, sound and sources: [CREDITS.md](CREDITS.md)
+More are planned: [docs/ideas.md](docs/ideas.md) and the
+[issues](https://github.com/DobrowneyT/dobrowney-games/issues).
 
-## Install with kidgames (the kid's laptop)
-
-It's in the [kidgames](https://github.com/DobrowneyT/kidnet/tree/main/games) catalog as
-`klondike` (kind `git`; `kidgames.game` here says what it needs and how to start it):
+## Play
 
 ```bash
-sudo kidgames install klondike    # download, install python3-pygame
-kidgames test klondike            # try it (as yourself)
-sudo kidgames publish klondike    # icon on the kid's desktop
-sudo kidgames update klondike     # later: get the newest version
+python3 -m dobrowney              # the launch pad
+python3 -m dobrowney klondike     # one game straight away
+python3 -m dobrowney --list       # game ids
+# add --window for a window instead of full screen
 ```
 
-## Install on its own (Linux Mint / Ubuntu)
+**Esc** always offers *Save and quit*; **F11** toggles full screen. Saves go to
+`~/.local/share/dobrowney-games/GAME/`, never into the game folder.
+
+## Install on the kids' laptop (kidgames)
+
+[kidgames](https://github.com/DobrowneyT/kidnet) knows these games (kind `dobrowney`);
+`kidgames.game` here tells it which packages they need, how to start them and which
+games exist.
 
 ```bash
-git clone https://github.com/DobrowneyT/klondike-bound.git
-cd klondike-bound
-sudo ./install.sh --desktop NAME     # --desktop USER is optional: adds a desktop icon
+sudo kidgames install dobrowney    # the launch pad (and the shared download)
+sudo kidgames install klondike     # each game can also get its own icon
+kidgames test klondike
+sudo kidgames publish dobrowney
+sudo kidgames update dobrowney     # newest version of every Dobrowney game
 ```
 
-This installs `python3-pygame` from the distribution, copies the game to
-`/opt/klondike-bound`, and adds a **Klondike Bound** entry to the Games menu. To update:
-`git pull && sudo ./install.sh`.
-
-Play: the menu entry or desktop icon (full screen), or `klondike-bound --window`.
-
-- **Esc** opens the menu (Save and quit). **F11** switches between full screen and a window.
-- The game saves itself after every move, to `~/.local/share/klondike-bound/save.json`.
-- "Save diary as a text file" writes `~/Klondike Bound diary - NAME.txt`.
+Without kidgames: `sudo ./install.sh [--desktop USER]` installs to `/opt/dobrowney-games`.
 
 ## Develop
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install pygame==2.5.2 pytest
-.venv/bin/python -m pytest -q                # rules, save files, every route, the screens
-.venv/bin/python -m klondike_bound --window  # play
-.venv/bin/python -m klondike_bound.autoplay  # balance check: a robot plays every route 200 times
+.venv/bin/python -m pytest -q                              # everything, no display needed
+.venv/bin/python -m dobrowney --window
+.venv/bin/python -m dobrowney.games.klondike.autoplay      # Klondike balance check
 ```
 
-The game logic (`world.py`, `engine.py`, `events.py`, `people.py`, `state.py`) has no
-graphics and is tested on its own; `ui/` draws it. The tests drive the real screens with
-SDL's dummy video driver, so they need no display.
+```
+dobrowney/
+  __main__.py        python3 -m dobrowney [GAME]
+  games/__init__.py  the list of games (GameInfo)
+  core/              shared by every game: widgets (fonts, buttons, text), saves, assets
+  launchpad/         the game picker
+  games/klondike/    one game: rules (no graphics) + ui/
+assets/GAME/         images and sounds, one folder per game (CREDITS.md lists every file)
+tests/GAME/          tests per game; tests/core, tests/launchpad
+```
 
-Pygame 2.5.2 is the version in Ubuntu 24.04 (Linux Mint 22), the target.
+Pygame 2.5.2 / Python 3.12 are the versions in Linux Mint 22 (Ubuntu 24.04), the target.

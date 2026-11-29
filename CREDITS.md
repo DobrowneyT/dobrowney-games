@@ -1,9 +1,9 @@
 # Credits
 
-Klondike Bound is an original game. Its code, text, characters and drawings were made
+Dobrowney Games are original games. Their code, text, characters and drawings were made
 for this project. It does not use anything from other games.
 
-## History
+## Klondike Bound: history
 
 The places, routes, dates and the real people in the stories (Sam Steele, Martha Black,
 Jack London, Skookum Jim, Kate Carmack, Dawson Charlie, Chief Isaac, Belinda Mulrooney,
@@ -14,7 +14,7 @@ numbers (prices, speeds, chances) are simplified for play.
 
 | File | Source | Licence |
 | --- | --- | --- |
-| `data/icon.png` | Drawn in code for this game | Same as the game |
+| `assets/klondike/icon.png`, `assets/launchpad/icon.png` | Drawn in code for these games | Same as the games |
 | Map | Drawn in code from place coordinates | Same as the game |
 | Font | DejaVu Serif, installed by the system (`fonts-dejavu-core`) | Bitstream Vera / public domain |
 

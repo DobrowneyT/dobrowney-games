@@ -1,5 +1,6 @@
 #!/bin/bash
-# install.sh: install or update Klondike Bound on a Linux Mint / Ubuntu computer.
+# install.sh: install or update Dobrowney Games on a Linux Mint / Ubuntu computer,
+# without kidgames (on the kid's laptop, use kidgames instead: see README.md).
 #
 #   sudo ./install.sh                 install for everyone (menu entry)
 #   sudo ./install.sh --desktop NAME  also put an icon on NAME's desktop
@@ -8,7 +9,7 @@
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DEST=/opt/klondike-bound
+DEST=/opt/dobrowney-games
 DESKTOP_USER=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -31,7 +32,7 @@ fi
 # 2. the game, replaced as a whole so removed files don't linger
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-cp -r "$SRC/klondike_bound" "$SRC/data" "$tmp/"
+cp -r "$SRC/dobrowney" "$SRC/assets" "$tmp/"
 find "$tmp" -name __pycache__ -prune -exec rm -rf {} +
 rm -rf "$DEST.new"
 install -d -m 755 "$DEST.new"
@@ -42,27 +43,27 @@ rm -rf "$DEST.old"
 mv "$DEST.new" "$DEST"
 rm -rf "$DEST.old"
 
-cat > /usr/local/bin/klondike-bound <<'SH'
+cat > /usr/local/bin/dobrowney-games <<'SH'
 #!/bin/sh
-# Klondike Bound launcher (installed by klondike-bound/install.sh)
-cd /opt/klondike-bound && exec python3 -m klondike_bound "$@"
+# Dobrowney Games launcher (installed by dobrowney-games/install.sh)
+cd /opt/dobrowney-games && exec python3 -m dobrowney "$@"
 SH
-chmod 755 /usr/local/bin/klondike-bound
+chmod 755 /usr/local/bin/dobrowney-games
 
 desktop_entry() {
   cat <<'DESK'
 [Desktop Entry]
 Type=Application
-Name=Klondike Bound
-Comment=Winnipeg to the gold fields, 1897
-Exec=klondike-bound
-Icon=/opt/klondike-bound/data/icon.png
+Name=Dobrowney Games
+Comment=Our own games, all in one place
+Exec=dobrowney-games
+Icon=/opt/dobrowney-games/assets/launchpad/icon.png
 Terminal=false
 Categories=Game;Education;
 DESK
 }
-desktop_entry > /usr/share/applications/klondike-bound.desktop
-chmod 644 /usr/share/applications/klondike-bound.desktop
+desktop_entry > /usr/share/applications/dobrowney-games.desktop
+chmod 644 /usr/share/applications/dobrowney-games.desktop
 
 # 3. optional desktop icon for one user
 if [ -n "$DESKTOP_USER" ]; then
@@ -70,13 +71,13 @@ if [ -n "$DESKTOP_USER" ]; then
   [ -n "$home" ] || { echo "no such user: $DESKTOP_USER"; exit 1; }
   desk="$(runuser -u "$DESKTOP_USER" -- xdg-user-dir DESKTOP 2>/dev/null || echo "$home/Desktop")"
   install -d -o "$DESKTOP_USER" -g "$DESKTOP_USER" "$desk"
-  desktop_entry > "$desk/klondike-bound.desktop"
-  chown "$DESKTOP_USER:$DESKTOP_USER" "$desk/klondike-bound.desktop"
-  chmod 755 "$desk/klondike-bound.desktop"
+  desktop_entry > "$desk/dobrowney-games.desktop"
+  chown "$DESKTOP_USER:$DESKTOP_USER" "$desk/dobrowney-games.desktop"
+  chmod 755 "$desk/dobrowney-games.desktop"
   # Xfce only runs desktop launchers it trusts
-  runuser -u "$DESKTOP_USER" -- gio set "$desk/klondike-bound.desktop" metadata::trusted true 2>/dev/null || true
-  echo "desktop icon: $desk/klondike-bound.desktop"
+  runuser -u "$DESKTOP_USER" -- gio set "$desk/dobrowney-games.desktop" metadata::trusted true 2>/dev/null || true
+  echo "desktop icon: $desk/dobrowney-games.desktop"
 fi
 
 PYGAME_HIDE_SUPPORT_PROMPT=1 python3 -c "import pygame" 2>/dev/null || { echo "WARNING: python3 can't import pygame"; exit 1; }
-echo "installed Klondike Bound in $DEST; start it from the Games menu or with: klondike-bound --window"
+echo "installed Dobrowney Games in $DEST; start it from the Games menu or with: dobrowney-games --window"

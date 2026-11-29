@@ -11,7 +11,7 @@ import pygame
 
 from .. import world
 from ..state import Game
-from . import widgets as w
+from dobrowney.core import widgets as w
 
 LAT = (48.0, 68.5)
 LON = (-147.0, -92.0)

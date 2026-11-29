@@ -1,7 +1,7 @@
 """A simple robot player: follows a list of places, buys a sensible outfit and makes
 safe choices. Used by the tests and to check the game's balance:
 
-    python -m klondike_bound.autoplay            # every route, 200 games each
+    python3 -m dobrowney.games.klondike.autoplay            # every route, 200 games each
 """
 from __future__ import annotations
 

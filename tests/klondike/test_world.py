@@ -1,5 +1,5 @@
-from klondike_bound import world
-from klondike_bound.people import PEOPLE
+from dobrowney.games.klondike import world
+from dobrowney.games.klondike.people import PEOPLE
 
 
 def reachable(start, forward=True):

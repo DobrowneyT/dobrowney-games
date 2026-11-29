@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
+
+from dobrowney.core import saves
 
 from . import world
 
@@ -109,8 +110,8 @@ def new_game(names: list[str]) -> Game:
 
 
 def save_dir() -> Path:
-    base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
-    return Path(base) / "klondike-bound"
+    # before Dobrowney Games, Klondike Bound kept its save in ~/.local/share/klondike-bound
+    return saves.game_dir("klondike", moved_from="klondike-bound")
 
 
 def save_path() -> Path:

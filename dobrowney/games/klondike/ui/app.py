@@ -9,7 +9,7 @@ import pygame
 from .. import engine, state
 from ..engine import Message
 from . import screens
-from . import widgets as w
+from dobrowney.core import widgets as w
 
 W, H = screens.W, screens.H
 
