@@ -220,7 +220,7 @@ def travel_day(g: Game, rng: random.Random) -> list[Message]:
         msgs.append(Message(ev.title, ev.text, ev.choices))
         if ev.choices:
             g.pending = ev.key
-        if ev.lose_day:
+        if ev.lose_day or ev.choices:   # stop to deal with it; no arriving today
             km = 0
     msgs += pass_day(g, rng, activity, leg)
     if g.over:

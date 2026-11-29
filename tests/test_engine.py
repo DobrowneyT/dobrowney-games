@@ -270,6 +270,7 @@ def test_the_cat_raft(monkeypatch):
     monkeypatch.setattr(events, "roll", lambda g, r, a, l: events._kitten(g, r))
     msgs = engine.travel_day(g, rng())
     assert g.pending == "kitten" and msgs[0].choices
+    assert g.km_done == 0                      # stopped for the cat man
     engine.choose(g, "yes", rng())
     assert g.flag("kitten") and g.money == world.START_MONEY - 5
 

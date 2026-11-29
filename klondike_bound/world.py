@@ -68,16 +68,15 @@ class Item:
 
 ITEMS: dict[str, Item] = {i.key: i for i in [
     Item("food", "Food", "lb", 50, 1, 0.10,
-         "Flour, bacon, beans, dried fruit. A person eats about 3 lb a day: "
-         "1,150 lb is a year's food. The Mounties at the passes check for it."),
+         "Flour, bacon, beans, dried fruit. A person eats about 3 lb a day."),
     Item("clothing", "Warm clothes", "set", 1, 25, 25.0,
-         "Wool, furs and mitts. One set per person keeps the cold away in winter."),
+         "Wool, furs and mitts. One set per person for winter."),
     Item("tools", "Tools", "set", 1, 150, 40.0,
-         "Axe, whipsaw, nails, pick and gold pan. Needed to build a boat and to mine."),
+         "Axe, saw, nails, pick, gold pan. To build a boat and to mine."),
     Item("medicine", "Medicine", "kit", 1, 5, 15.0,
-         "Bandages and lime juice. Helps when someone is sick or hurt."),
+         "Bandages and lime juice, for the sick."),
     Item("horses", "Pack horses", "horse", 1, 0, 60.0,
-         "Each horse carries 250 lb on the trail. They can't ride in a boat."),
+         "Each carries 250 lb on the trail. Not in boats!"),
 ]}
 
 PERSON_CARRIES = 100     # lb each healthy person carries on the trail

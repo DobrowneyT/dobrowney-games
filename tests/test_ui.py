@@ -1,0 +1,183 @@
+"""Drive the real screens with synthetic clicks (no window: SDL's dummy driver)."""
+import os
+
+os.environ["SDL_VIDEODRIVER"] = "dummy"
+os.environ["SDL_AUDIODRIVER"] = "dummy"
+
+import pygame  # noqa: E402
+import pytest  # noqa: E402
+
+from klondike_bound import autoplay, state  # noqa: E402
+from klondike_bound.ui import screens  # noqa: E402
+from klondike_bound.ui.app import App  # noqa: E402
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    a = App(save_path=tmp_path / "save.json", seed=5, day_ms=0)
+    yield a
+    pygame.quit()
+
+
+def buttons(app):
+    return app.popups[0].buttons if app.popups else app.screen.buttons
+
+
+def click(app, key):
+    b = next((b for b in buttons(app) if b.key == key), None)
+    assert b is not None, f"no button {key}: {[x.key for x in buttons(app)]}"
+    assert b.enabled, f"button {key} is disabled ({b.hint})"
+    app.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=b.rect.center))
+    app.draw()
+
+
+def type_text(app, s):
+    for ch in s:
+        app.handle(pygame.event.Event(pygame.TEXTINPUT, text=ch))
+
+
+def start(app, names=("Ada", "Ben", "Cora")):
+    click(app, "new")
+    for f, n in zip(app.screen.fields, names):
+        f.value = n
+    click(app, "start")
+    click(app, "popup:0")
+
+
+def test_new_game_store_and_train(app):
+    start(app)
+    assert isinstance(app.screen, screens.ShopScreen)
+    for _ in range(7):
+        click(app, "food+10")
+    click(app, "tools+")
+    click(app, "buy")
+    g = app.game
+    assert g.supplies["food"] == 3500 and g.supplies["tools"] == 1
+    assert isinstance(app.screen, screens.JourneyScreen)
+    click(app, "go:calgary")
+    click(app, "keep")
+    for _ in range(10):
+        app.frame([])
+    assert g.place == "calgary" and app.popups
+    click(app, "popup:0")
+    assert {"go:ashcroft", "go:edmonton"} <= {b.key for b in app.screen.buttons}
+
+
+def choice_for(app):
+    """Pick a sensible answer in a pop-up (the first is usually the safe one)."""
+    labels = [b.label for b in app.popups[0].buttons]
+    for want in ("Carry everything", "Buy ", "Build a cabin", "Work for wages", "Buy a kitten", "OK"):
+        for i, label in enumerate(labels):
+            if label.startswith(want):
+                return f"popup:{i}"
+    return "popup:0"
+
+
+@pytest.mark.parametrize("route", ["chilkoot", "stikine", "mackenzie"])
+def test_a_whole_game_by_clicking(app, route):
+    start(app)
+    app.game.supplies.update(autoplay.OUTFITS[route])
+    app.set_screen(screens.JourneyScreen(app))
+    plan = ["winnipeg"] + autoplay.ROUTE_PLANS[route]
+    for _ in range(4000):
+        g = app.game
+        if isinstance(app.screen, screens.EndScreen):
+            break
+        if app.popups:
+            click(app, choice_for(app))
+            continue
+        keys = {b.key: b for b in app.screen.buttons}
+        if g.leg:
+            if g.supplies["food"] < 40 and "hunt" in keys:
+                click(app, "hunt")
+            elif any(p.health < 40 for p in g.living) and "rest" in keys:
+                click(app, "rest")
+            else:
+                click(app, "travel")
+            continue
+        nxt = plan[plan.index(g.place) + 1]
+        go = keys.get(f"go:{nxt}")
+        if g.place in ("dyea", "skagway") and "packers" in keys and keys["packers"].enabled:
+            click(app, "packers")
+        elif go and go.enabled:
+            click(app, f"go:{nxt}")
+        elif "camp" in keys:
+            click(app, "camp")
+        elif "build" in keys and keys["build"].enabled:
+            click(app, "build")
+        elif "buy_boat" in keys:
+            click(app, "buy_boat")
+        elif "hunt" in keys:
+            click(app, "hunt")
+        else:
+            raise AssertionError(f"stuck at {g.place}: {go.hint if go else keys}")
+    assert isinstance(app.screen, screens.EndScreen), app.game.diary[-1].text
+    assert app.game.over == "won"
+    click(app, "export")
+    assert screens.export_path(app.game).read_text().startswith("KLONDIKE BOUND")
+
+
+def test_talking_and_the_diary(app):
+    start(app)
+    click(app, "leave")
+    click(app, "talk")
+    click(app, "talk:clerk")
+    assert app.game.stories == ["clerk"]
+    click(app, "done")
+    click(app, "diary")
+    app.screen.field.focus = True
+    type_text(app, "We saw a moose!")
+    click(app, "write")
+    assert app.game.diary[-1].text == "We saw a moose!" and app.game.diary[-1].mine
+    click(app, "tab:stories")
+    click(app, "back")
+    assert isinstance(app.screen, screens.JourneyScreen)
+
+
+def test_menu_saves_and_continue_resumes(app, tmp_path):
+    start(app)
+    click(app, "leave")
+    click(app, "go:calgary")
+    app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+    assert app.popups[0].title == "Menu"
+    click(app, "popup:1")                     # save and go to the start screen
+    assert isinstance(app.screen, screens.TitleScreen)
+    click(app, "continue")
+    assert app.game.leg == ("winnipeg", "calgary")
+    app.menu()
+    click(app, "popup:2")                     # save and quit
+    assert not app.running
+    assert state.load(tmp_path / "save.json").leg == ("winnipeg", "calgary")
+
+
+def test_a_waiting_decision_is_asked_again_after_loading(app, tmp_path):
+    g = state.new_game(["A", "B", "C"])
+    g.place, g.pending, g.boat = "miles_canyon", "rapids", True
+    state.save(g, tmp_path / "save.json")
+    app.set_screen(screens.TitleScreen(app))
+    click(app, "continue")
+    click(app, "popup:0")                     # "Welcome back"
+    labels = [b.label for b in app.popups[0].buttons]
+    assert labels[0] == "Hire a pilot"
+    click(app, "popup:1")                     # carry around
+    assert not app.game.pending
+
+
+def test_finished_games_are_not_continued(app, tmp_path):
+    g = autoplay.play("white_pass", 0)
+    state.save(g, tmp_path / "save.json")
+    app.set_screen(screens.TitleScreen(app))
+    assert not next(b for b in app.screen.buttons if b.key == "continue").enabled
+
+
+def test_a_lost_game_shows_the_end(app):
+    start(app)
+    click(app, "leave")
+    for p in app.game.party:
+        p.health = 1
+    app.game.supplies["food"] = 0
+    click(app, "rest")
+    while app.popups:
+        click(app, "popup:0")
+    assert isinstance(app.screen, screens.EndScreen) and app.game.over == "lost"

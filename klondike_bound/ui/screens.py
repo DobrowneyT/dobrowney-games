@@ -1,0 +1,556 @@
+"""The game's screens. Each builds its buttons in layout() and draws itself."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import pygame
+
+from .. import engine, world
+from ..people import people_at
+from ..state import FOOD_PER_DAY, PACES, RATIONS, diary_text, new_game
+from . import widgets as w
+from .mapview import MapView
+
+if TYPE_CHECKING:
+    from .app import App
+
+W, H = 1280, 720
+
+
+class Screen:
+    def __init__(self, app: "App"):
+        self.app = app
+        self.buttons: list[w.Button] = []
+
+    @property
+    def g(self):
+        return self.app.game
+
+    def layout(self) -> None:
+        """Rebuild buttons from the current game state (called after every change)."""
+
+    def event(self, e: pygame.event.Event) -> bool:
+        return False
+
+    def update(self) -> None:
+        pass
+
+    def draw(self, surf: pygame.Surface) -> None:
+        pass
+
+    def button(self, key: str) -> w.Button:
+        return next(b for b in self.buttons if b.key == key)
+
+
+def background(surf: pygame.Surface) -> None:
+    surf.fill(w.PAPER_DARK)
+
+
+# ---- title ---------------------------------------------------------------------------
+class TitleScreen(Screen):
+    def layout(self):
+        x, y = W // 2 - 160, 380
+        has_save = self.app.saved_game() is not None
+        self.buttons = [
+            w.Button((x, y, 320, 50), "Continue the journey", self.app.continue_game,
+                     enabled=has_save, size=22, key="continue"),
+            w.Button((x, y + 64, 320, 50), "New journey",
+                     lambda: self.app.set_screen(NamesScreen(self.app)), size=22, key="new"),
+            w.Button((x, y + 128, 320, 50), "Quit", self.app.quit, size=22, key="quit"),
+        ]
+
+    def draw(self, surf):
+        background(surf)
+        # mountains
+        pts = [(0, 330), (140, 210), (250, 290), (380, 150), (520, 280), (640, 190),
+               (780, 300), (900, 170), (1040, 280), (1160, 200), (1280, 300), (1280, 720), (0, 720)]
+        pygame.draw.polygon(surf, (200, 180, 140), pts)
+        for px, py in pts[1:-3]:
+            if py < 220:
+                pygame.draw.polygon(surf, (246, 240, 228), [(px, py), (px - 30, py + 40), (px + 30, py + 40)])
+        w.text(surf, "KLONDIKE BOUND", (W // 2, 90), 64, w.INK, bold=True, center=True)
+        w.text(surf, "Winnipeg to the gold fields, 1897", (W // 2, 180), 26, w.ACCENT, center=True)
+        w.text(surf, "Esc: menu   F11: full screen", (W // 2, H - 34), 15, w.MUTED, center=True)
+
+
+# ---- party names -------------------------------------------------------------------
+class NamesScreen(Screen):
+    def __init__(self, app):
+        super().__init__(app)
+        self.fields = [w.TextField((W // 2 - 180, 230 + i * 70, 360, 44), v)
+                       for i, v in enumerate(["", "", ""])]
+        self.fields[0].focus = True
+
+    def layout(self):
+        self.buttons = [
+            w.Button((W // 2 - 180, 470, 170, 50), "Back",
+                     lambda: self.app.set_screen(TitleScreen(self.app)), key="back"),
+            w.Button((W // 2 + 10, 470, 170, 50), "Start!", self.start, size=22, key="start"),
+        ]
+
+    def start(self):
+        self.app.game = new_game([f.value for f in self.fields])
+        self.app.save()
+        self.app.set_screen(ShopScreen(self.app))
+        self.app.popup("Winnipeg, August 1897",
+                       "Gold has been found in the Klondike, far away in the Yukon! First, "
+                       "buy your outfit at the store. Then take the train west.")
+
+    def event(self, e):
+        if e.type == pygame.KEYDOWN and e.key in (pygame.K_TAB, pygame.K_RETURN):
+            i = next((i for i, f in enumerate(self.fields) if f.focus), -1)
+            if e.key == pygame.K_RETURN and i == len(self.fields) - 1:
+                self.start()
+                return True
+            for f in self.fields:
+                f.focus = False
+            self.fields[(i + 1) % len(self.fields)].focus = True
+            return True
+        return any(f.event(e) for f in self.fields)
+
+    def draw(self, surf):
+        background(surf)
+        w.text(surf, "Who is going to the Klondike?", (W // 2, 120), 36, bold=True, center=True)
+        w.text(surf, "Type three names. The first one is you, the diary keeper.",
+               (W // 2, 175), 20, w.MUTED, center=True)
+        for i, f in enumerate(self.fields):
+            w.text(surf, f"{i + 1}.", (f.rect.x - 34, f.rect.y + 8), 22)
+            f.draw(surf)
+
+
+# ---- the store -------------------------------------------------------------------------
+class ShopScreen(Screen):
+    ROWS_Y = 170
+
+    def __init__(self, app):
+        super().__init__(app)
+        self.cart = {k: 0 for k in world.ITEMS}
+
+    def change(self, key, n):
+        it = world.ITEMS[key]
+        new = self.cart[key] + n * it.step
+        if self.g.supplies[key] + new >= 0:
+            self.cart[key] = new
+        self.layout()
+
+    def buy(self):
+        try:
+            engine.checkout(self.g, {k: n for k, n in self.cart.items() if n})
+        except engine.Refused as err:
+            self.app.popup("Can't buy that", str(err))
+            return
+        self.app.save()
+        self.app.set_screen(JourneyScreen(self.app))
+
+    def layout(self):
+        self.buttons = []
+        for i, key in enumerate(world.ITEMS):
+            y = self.ROWS_Y + i * 70
+            for j, (lab, n) in enumerate((("-10", -10), ("-", -1), ("+", 1), ("+10", 10))):
+                self.buttons.append(w.Button((640 + j * 62, y, 56, 44), lab,
+                                             lambda k=key, n=n: self.change(k, n),
+                                             key=f"{key}{lab}"))
+        cost = engine.cart_cost(self.g, self.cart)
+        self.buttons += [
+            w.Button((W - 420, H - 80, 190, 54), "Leave the store",
+                     lambda: self.app.set_screen(JourneyScreen(self.app)), key="leave"),
+            w.Button((W - 216, H - 80, 190, 54), "Buy" if cost >= 0 else "Sell back",
+                     self.buy if any(self.cart.values()) else None, size=22, key="buy"),
+        ]
+
+    def draw(self, surf):
+        g = self.g
+        background(surf)
+        place = world.PLACES[g.place]
+        prices = engine.prices(g)
+        w.text(surf, f"The store at {place.name}", (40, 26), 34, bold=True)
+        w.text(surf, f"Money: ${g.money:,.2f}", (40, 80), 24, w.GOOD, bold=True)
+        cost = engine.cart_cost(g, self.cart)
+        w.text(surf, f"This purchase: ${cost:,.2f}", (330, 80), 24,
+               w.BAD if cost > g.money else w.INK)
+        w.text(surf, "price", (330, self.ROWS_Y - 34), 16, w.MUTED)
+        w.text(surf, "you have", (470, self.ROWS_Y - 34), 16, w.MUTED)
+        w.text(surf, "buying", (920, self.ROWS_Y - 34), 16, w.MUTED)
+        for i, (key, it) in enumerate(world.ITEMS.items()):
+            y = self.ROWS_Y + i * 70
+            w.text(surf, it.name, (40, y), 22, bold=True)
+            w.text(surf, it.help, (40, y + 28), 14, w.MUTED, width=280)
+            w.text(surf, f"${prices[key]:,.2f}/{it.unit}", (330, y + 8), 20)
+            unit = it.unit if it.unit == "lb" else ""
+            w.text(surf, f"{g.supplies[key]:,} {unit}", (470, y + 8), 20)
+            n = self.cart[key]
+            w.text(surf, f"{n:+,} {unit}" if n else "", (920, y + 8), 22,
+                   w.GOOD if n > 0 else w.BAD, bold=True)
+        # advice
+        food = g.supplies["food"] + self.cart["food"]
+        people = len(g.living)
+        need = world.FOOD_FOR_THE_MOUNTIES * people
+        days = food / (FOOD_PER_DAY["filling"] * people)
+        tips = [f"Food for {days:,.0f} days for {people} people."]
+        if not g.flag("mounties_passed"):
+            tips.append(f"The Mounties at the passes want {need:,} lb of food "
+                        f"({world.FOOD_FOR_THE_MOUNTIES:,} lb each).")
+        horses = g.supplies["horses"] + self.cart["horses"]
+        load = g.load_lb() + sum(world.ITEMS[k].weight * n for k, n in self.cart.items())
+        cap = people * world.PERSON_CARRIES + horses * world.HORSE_CARRIES
+        trips = max(1, -(-int(load) // max(cap, 1)))
+        tips.append(f"Your outfit weighs {load:,.0f} lb. On the trail you can carry {cap:,} lb "
+                    f"at a time, so you'll walk each stretch {trips} "
+                    f"time{'s' if trips > 1 else ''} to move it all.")
+        w.text(surf, "  ".join(tips), (40, H - 86), 17, w.INK, width=W - 500)
+
+
+# ---- the journey ---------------------------------------------------------------------
+class JourneyScreen(Screen):
+    X = 800
+    PW = W - 800 - 16
+
+    def __init__(self, app):
+        super().__init__(app)
+        self.map = MapView(pygame.Rect(16, 16, 768, H - 32))
+        self.auto = False
+        self.next_tick = 0
+
+    # -- actions
+    def run(self, fn, *args):
+        try:
+            msgs = fn(*args)
+        except engine.Refused as err:
+            self.app.popup("Not now", str(err))
+            return
+        self.app.after_turn(msgs or [])
+
+    def travel(self):
+        self.run(engine.travel_day, self.g, self.app.rng)
+
+    def keep_going(self):
+        self.auto = True
+        self.next_tick = 0
+        self.layout()
+
+    def stop(self):
+        self.auto = False
+        self.layout()
+
+    def update(self):
+        if not self.auto:
+            return
+        if self.app.popups or not self.g.leg or self.g.pending or self.g.over:
+            self.stop()
+            return
+        now = pygame.time.get_ticks()
+        if now >= self.next_tick:
+            self.next_tick = now + self.app.day_ms
+            self.travel()
+
+    def cycle(self, attr, options):
+        cur = getattr(self.g, attr)
+        setattr(self.g, attr, options[(options.index(cur) + 1) % len(options)])
+        self.app.save()
+        self.layout()
+
+    def do(self, key):
+        if key == "shop":
+            self.app.set_screen(ShopScreen(self.app))
+        elif key == "talk":
+            self.app.set_screen(TalkScreen(self.app))
+        else:
+            self.run(engine.do, self.g, key, self.app.rng)
+
+    def layout(self):
+        g = self.g
+        x, pw = self.X, self.PW
+        bs: list[w.Button] = []
+        y = 300
+        bs.append(w.Button((x, y, pw // 2 - 4, 34), f"Pace: {g.pace}",
+                           lambda: self.cycle("pace", list(PACES)), size=17, key="pace"))
+        bs.append(w.Button((x + pw // 2 + 4, y, pw // 2 - 4, 34), f"Food: {g.rations}",
+                           lambda: self.cycle("rations", list(RATIONS)), size=17, key="rations"))
+        y = 392
+        if g.over or g.pending:
+            pass
+        elif self.auto:
+            bs.append(w.Button((x, y, pw, 48), "Stop", self.stop, size=22, key="stop"))
+        elif g.leg:
+            leg = g.current_leg()
+            bs.append(w.Button((x, y, pw // 2 - 4, 48), "Travel one day", self.travel,
+                               size=20, key="travel"))
+            bs.append(w.Button((x + pw // 2 + 4, y, pw // 2 - 4, 48), "Keep going",
+                               self.keep_going, size=20, key="keep"))
+            y += 58
+            for a in engine.actions(g):
+                bs.append(w.Button((x, y, pw, 38), a.label, lambda k=a.key: self.do(k),
+                                   a.ok, hint=a.why, key=a.key))
+                y += 44
+            del leg
+        else:
+            for a in engine.actions(g):
+                bs.append(w.Button((x, y, pw, 36 if a.ok else 44), a.label,
+                                   lambda k=a.key: self.do(k), a.ok, hint=a.why, size=18,
+                                   key=a.key))
+                y += 42 if a.ok else 50
+            y += 6
+            for d in engine.departures(g):
+                p = world.PLACES[d.leg.end]
+                how = world.MODE_WORDS[engine.mode_now(g, d.leg) or d.leg.mode]
+                if engine.mode_now(g, d.leg) != d.leg.mode and engine.mode_now(g, d.leg):
+                    how = "on foot over the ice"
+                label = f"Go to {p.name} {how}, about {d.days} day{'s' * (d.days > 1)}"
+                if d.fare:
+                    label += f", ${d.fare:,.0f}"
+                bs.append(w.Button((x, y, pw, 48 if not d.ok else 40), label,
+                                   lambda k=d.leg.end: self.run(engine.depart, self.g, k),
+                                   d.ok, hint=d.why, size=17, key=f"go:{d.leg.end}"))
+                y += 56 if not d.ok else 46
+        bs.append(w.Button((x, H - 60, pw // 2 - 4, 44), "Diary", lambda: self.app.set_screen(
+            DiaryScreen(self.app)), size=20, key="diary"))
+        bs.append(w.Button((x + pw // 2 + 4, H - 60, pw // 2 - 4, 44), "Menu",
+                           self.app.menu, size=20, key="menu"))
+        self.buttons = bs
+
+    def draw(self, surf):
+        g = self.g
+        background(surf)
+        self.map.draw(surf, g)
+        x, pw = self.X, self.PW
+        w.text(surf, f"{g.day:%A, %B} {g.day.day}, {g.day.year}", (x, 18), 22, bold=True)
+        if g.leg:
+            leg = g.current_leg()
+            to = world.PLACES[leg.end].name
+            mode = engine.mode_now(g, leg) or leg.mode
+            how = "on the river ice" if mode != leg.mode else world.MODE_WORDS[leg.mode]
+            left = leg.km - g.km_done
+            where = f"Travelling {how} to {to}: {left:,.0f} km to go."
+        else:
+            p = world.PLACES[g.place]
+            where = p.blurb
+            w.text(surf, p.name + ("  (USA)" if p.country == "USA" else ""), (x, 48), 26,
+                   w.ACCENT, bold=True)
+        y = 84 if g.place else 50
+        y += w.text(surf, where, (x, y), 16, width=pw)
+        y = max(y + 6, 160)
+        # supplies
+        people = max(1, len(g.living))
+        days = g.supplies["food"] / (FOOD_PER_DAY[g.rations] * people)
+        food_color = w.BAD if days < 14 else w.INK
+        w.text(surf, f"Money ${g.money:,.2f}", (x, y), 18, w.GOOD, bold=True)
+        w.text(surf, f"Food {g.supplies['food']:,} lb ({days:,.0f} days)", (x + 200, y), 18,
+               food_color, bold=True)
+        y += 26
+        nh = g.supplies["horses"]
+        extras = [f"{nh} horse{'s' * (nh > 1)}" if nh else "",
+                  "a boat" if g.boat else "",
+                  f"{g.supplies['clothing']} warm clothes", f"{g.supplies['medicine']} medicine",
+                  "tools" if g.supplies["tools"] else "no tools",
+                  "a dog" if g.flag("dog") else "", "a kitten" if g.flag("kitten") else ""]
+        w.text(surf, ", ".join(e for e in extras if e), (x, y), 16, w.MUTED, width=pw)
+        y += 24
+        # party
+        y = 216
+        for p in g.party:
+            word, color = w.health_word(p.health)
+            w.text(surf, p.name, (x, y), 18, bold=True)
+            bar = pygame.Rect(x + 150, y + 5, 170, 12)
+            pygame.draw.rect(surf, w.PAPER, bar)
+            if p.alive:
+                pygame.draw.rect(surf, color, (bar.x, bar.y, int(bar.w * p.health / 100), bar.h))
+            pygame.draw.rect(surf, w.EDGE, bar, 1)
+            w.text(surf, word + (", sick" if p.sick else ""), (x + 330, y), 16, color)
+            y += 26
+        w.text(surf, "Click to change:", (x, 344), 14, w.MUTED)
+        if g.leg and not (self.auto or g.pending):
+            leg = g.current_leg()
+            w.text(surf, leg.note, (x, 364), 16, w.MUTED, width=pw)
+        elif g.place and not g.pending:
+            w.text(surf, "What will you do?", (x, 364), 18, bold=True)
+
+
+# ---- talking to people ------------------------------------------------------------------
+class TalkScreen(Screen):
+    def __init__(self, app):
+        super().__init__(app)
+        self.people = people_at(self.g.place)
+        self.current = None
+
+    def pick(self, key):
+        self.current = key
+        engine.talk(self.g, key)
+        self.app.save()
+        self.layout()
+
+    def layout(self):
+        self.buttons = [w.Button((40, 120 + i * 60, 380, 50), p.name,
+                                 lambda k=p.key: self.pick(k), size=20, key=f"talk:{p.key}")
+                        for i, p in enumerate(self.people)]
+        self.buttons.append(w.Button((40, H - 80, 200, 50), "Done",
+                                     lambda: self.app.set_screen(JourneyScreen(self.app)),
+                                     key="done"))
+
+    def draw(self, surf):
+        background(surf)
+        w.text(surf, f"People at {world.PLACES[self.g.place].name}", (40, 40), 32, bold=True)
+        for i, p in enumerate(self.people):
+            if p.key in self.g.stories:
+                w.text(surf, "story collected", (430, 136 + i * 60), 14, w.GOOD)
+        r = pygame.Rect(560, 110, W - 600, H - 220)
+        w.panel(surf, r)
+        if self.current:
+            from ..people import PEOPLE
+            p = PEOPLE[self.current]
+            w.text(surf, p.name, (r.x + 24, r.y + 20), 28, w.ACCENT, bold=True)
+            w.text(surf, p.who + (" (a real person from history)" if p.real else ""),
+                   (r.x + 24, r.y + 62), 18, w.MUTED, width=r.w - 48)
+            w.text(surf, p.story, (r.x + 24, r.y + 110), 22, width=r.w - 48, line_gap=8)
+        else:
+            w.text(surf, "Who would you like to talk to? Every story you hear goes in "
+                   "the back of your diary.", (r.x + 24, r.y + 24), 22, w.MUTED, width=r.w - 48)
+
+
+# ---- the diary ---------------------------------------------------------------------------
+class DiaryScreen(Screen):
+    PER_PAGE = 9
+
+    def __init__(self, app, back=None):
+        super().__init__(app)
+        self.back = back or (lambda: self.app.set_screen(JourneyScreen(self.app)))
+        self.tab = "diary"
+        self.page = max(0, (len(self.g.diary) - 1) // self.PER_PAGE)
+        self.field = w.TextField((40, H - 132, W - 80, 44), limit=200, size=19)
+
+    def write(self):
+        t = self.field.value.strip()
+        if t:
+            self.g.write(t, mine=True)
+            self.field.value = ""
+            self.page = (len(self.g.diary) - 1) // self.PER_PAGE
+            self.app.save()
+            self.layout()
+
+    def export(self):
+        path = self.app.export_diary()
+        self.app.popup("Diary saved", f"Your diary was saved as a text file:\n{path}")
+
+    def layout(self):
+        pages = max(1, -(-len(self.g.diary) // self.PER_PAGE))
+        self.buttons = [
+            w.Button((40, 24, 150, 40), "Diary", lambda: self.set_tab("diary"), key="tab:diary"),
+            w.Button((200, 24, 230, 40), f"Stories ({len(self.g.stories)})",
+                     lambda: self.set_tab("stories"), key="tab:stories"),
+            w.Button((W - 360, 24, 150, 40), "< Earlier",
+                     (lambda: self.turn(-1)) if self.page > 0 else None, key="prev"),
+            w.Button((W - 200, 24, 150, 40), "Later >",
+                     (lambda: self.turn(1)) if self.page < pages - 1 else None, key="next"),
+            w.Button((40, H - 72, 260, 50), "Write it in the diary", self.write, key="write"),
+            w.Button((320, H - 72, 280, 50), "Save diary as a text file", self.export,
+                     key="export"),
+            w.Button((W - 240, H - 72, 200, 50), "Back", self.back, key="back"),
+        ]
+        if self.tab == "stories":
+            self.buttons = [b for b in self.buttons if b.key not in ("prev", "next")]
+
+    def set_tab(self, tab):
+        self.tab = tab
+        self.layout()
+
+    def turn(self, n):
+        self.page += n
+        self.layout()
+
+    def event(self, e):
+        if e.type == pygame.KEYDOWN and e.key == pygame.K_RETURN and self.field.focus:
+            self.write()
+            return True
+        return self.field.event(e)
+
+    def draw(self, surf):
+        from datetime import date
+
+        from ..people import PEOPLE
+        background(surf)
+        r = pygame.Rect(30, 80, W - 60, H - 250)
+        w.panel(surf, r, (250, 244, 226))
+        y = r.y + 16
+        if self.tab == "diary":
+            entries = self.g.diary[self.page * self.PER_PAGE:(self.page + 1) * self.PER_PAGE]
+            for e in entries:
+                d = date.fromisoformat(e.day)
+                w.text(surf, f"{d:%b} {d.day}, {d.year}", (r.x + 20, y), 16, w.ACCENT, bold=True)
+                h = w.text(surf, e.text, (r.x + 170, y), 17, (40, 60, 120) if e.mine else w.INK,
+                           width=r.w - 200)
+                y += max(h, 22) + 8
+                if y > r.bottom - 30:
+                    break
+        else:
+            if not self.g.stories:
+                w.text(surf, "No stories yet. Talk to people in the places you visit!",
+                       (r.x + 20, y), 20, w.MUTED)
+            for key in self.g.stories:
+                p = PEOPLE[key]
+                w.text(surf, f"{p.name}, {world.PLACES[p.place].name}", (r.x + 20, y), 17,
+                       w.ACCENT, bold=True)
+                y += 24
+                y += w.text(surf, p.story, (r.x + 40, y), 15, width=r.w - 70) + 10
+                if y > r.bottom - 40:
+                    w.text(surf, "(more in the saved text file)", (r.x + 20, y), 15, w.MUTED)
+                    break
+        w.text(surf, "Write your own words, then click 'Write it in the diary':",
+               (40, H - 158), 16, w.MUTED)
+        self.field.draw(surf)
+
+
+# ---- the end ----------------------------------------------------------------------------
+class EndScreen(Screen):
+    def layout(self):
+        self.buttons = [
+            w.Button((40, H - 80, 220, 50), "Read the diary", lambda: self.app.set_screen(
+                DiaryScreen(self.app, back=lambda: self.app.set_screen(EndScreen(self.app)))),
+                key="diary"),
+            w.Button((280, H - 80, 300, 50), "Save diary as a text file", self.export,
+                     key="export"),
+            w.Button((W - 260, H - 80, 220, 50), "Back to the start",
+                     lambda: self.app.set_screen(TitleScreen(self.app)), key="title"),
+        ]
+
+    def export(self):
+        path = self.app.export_diary()
+        self.app.popup("Diary saved", f"Your diary was saved as a text file:\n{path}")
+
+    def draw(self, surf):
+        g = self.g
+        background(surf)
+        s = engine.score(g)
+        head = {"won": "You reached the Klondike!", "home": "Home again",
+                "lost": "The end of the trail"}[g.over]
+        w.text(surf, head, (W // 2, 50), 44, w.ACCENT, bold=True, center=True)
+        r = pygame.Rect(140, 130, W - 280, 420)
+        w.panel(surf, r)
+        y = r.y + 24
+        y += w.text(surf, g.ending, (r.x + 30, y), 22, width=r.w - 60, line_gap=8) + 20
+        rows = []
+        if g.over == "won":
+            rows += [("Money and gold", f"${s['wealth']:,}"),
+                     ("Travellers who made it", f"{s['living']} of {len(g.party)}")]
+        rows.append(("Stories collected", str(s["stories"])))
+        if s["route"]:
+            rows.append(("Your route", f"{s['route']} (score x{s['bonus']})"))
+        rows.append(("Days on the journey", str((g.day - world.START_DATE).days)))
+        rows.append(("SCORE", f"{s['total']:,}"))
+        for label, value in rows:
+            bold = label == "SCORE"
+            w.text(surf, label, (r.x + 60, y), 22, bold=bold)
+            w.text(surf, value, (r.x + 520, y), 22, w.ACCENT if bold else w.INK, bold=bold)
+            y += 36
+        if g.flag("kitten"):
+            w.text(surf, "And you still have your kitten.", (r.x + 60, y + 8), 18, w.MUTED)
+
+
+def export_path(g) -> Path:
+    name = "".join(c for c in g.leader.name if c.isalnum() or c in " -_").strip() or "diary"
+    return Path.home() / f"Klondike Bound diary - {name}.txt"
+
+
+def write_diary(g) -> Path:
+    p = export_path(g)
+    p.write_text(diary_text(g), encoding="utf-8")
+    return p
