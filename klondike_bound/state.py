@@ -1,0 +1,151 @@
+"""Everything that changes during one game, and saving it to a JSON file."""
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import asdict, dataclass, field
+from datetime import date
+from pathlib import Path
+
+from . import world
+
+PACES = ("slow", "steady", "grueling")
+RATIONS = ("filling", "meager", "bare")
+FOOD_PER_DAY = {"filling": 3.2, "meager": 2.0, "bare": 1.0}   # lb per person
+
+
+@dataclass
+class Person:
+    name: str
+    health: int = 100          # 0..100; 0 means they died
+    sick: bool = False
+
+    @property
+    def alive(self) -> bool:
+        return self.health > 0
+
+
+@dataclass
+class DiaryEntry:
+    day: str                    # ISO date
+    text: str
+    mine: bool = False          # written by the player, not the game
+
+
+@dataclass
+class Game:
+    party: list[Person]
+    day: date = world.START_DATE
+    money: float = world.START_MONEY
+    supplies: dict[str, int] = field(default_factory=lambda: {k: 0 for k in world.ITEMS})
+    boat: bool = False
+    place: str | None = "winnipeg"       # None while between places
+    leg: tuple[str, str] | None = None    # (start, end) while travelling
+    km_done: float = 0.0
+    visited: list[str] = field(default_factory=lambda: ["winnipeg"])
+    pace: str = "steady"
+    rations: str = "filling"
+    days_since_fresh: int = 0
+    winter_camp: bool = False
+    diary: list[DiaryEntry] = field(default_factory=list)
+    stories: list[str] = field(default_factory=list)      # keys of people met
+    flags: list[str] = field(default_factory=list)        # easter eggs etc.
+    gold: float = 0.0                                     # dollars' worth
+    pending: str | None = None     # a decision the player must make first
+    over: str | None = None        # None, "won", "lost", "home"
+    ending: str = ""               # the last words of the game
+
+    # ---- helpers -------------------------------------------------------------
+    @property
+    def living(self) -> list[Person]:
+        return [p for p in self.party if p.alive]
+
+    @property
+    def leader(self) -> Person:
+        return self.party[0]
+
+    def current_leg(self) -> world.Leg | None:
+        if not self.leg:
+            return None
+        return next(l for l in world.LEGS if (l.start, l.end) == self.leg)
+
+    def load_lb(self) -> float:
+        """Weight of everything the party carries (horses walk on their own)."""
+        return sum(self.supplies[k] * it.weight for k, it in world.ITEMS.items())
+
+    def write(self, text: str, mine: bool = False) -> None:
+        self.diary.append(DiaryEntry(self.day.isoformat(), text, mine))
+
+    def flag(self, name: str) -> bool:
+        return name in self.flags
+
+    # ---- saving ----------------------------------------------------------------
+    def to_json(self) -> str:
+        d = asdict(self)
+        d["day"] = self.day.isoformat()
+        d["version"] = 1
+        return json.dumps(d, indent=1)
+
+    @classmethod
+    def from_json(cls, text: str) -> "Game":
+        d = json.loads(text)
+        d.pop("version", None)
+        d["day"] = date.fromisoformat(d["day"])
+        d["party"] = [Person(**p) for p in d["party"]]
+        d["diary"] = [DiaryEntry(**e) for e in d["diary"]]
+        d["leg"] = tuple(d["leg"]) if d["leg"] else None
+        supplies = {k: 0 for k in world.ITEMS}
+        supplies.update(d["supplies"])
+        d["supplies"] = supplies
+        return cls(**d)
+
+
+def new_game(names: list[str]) -> Game:
+    names = [n.strip() or f"Traveller {i + 1}" for i, n in enumerate(names)]
+    g = Game(party=[Person(n) for n in names])
+    g.write(f"We are in Winnipeg. Gold has been found in the Klondike, and we are "
+            f"going! Our party: {', '.join(names)}. We have ${g.money:,.0f}.")
+    return g
+
+
+def save_dir() -> Path:
+    base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return Path(base) / "klondike-bound"
+
+
+def save_path() -> Path:
+    return save_dir() / "save.json"
+
+
+def save(game: Game, path: Path | None = None) -> Path:
+    path = path or save_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(game.to_json(), encoding="utf-8")
+    tmp.replace(path)
+    return path
+
+
+def load(path: Path | None = None) -> Game | None:
+    path = path or save_path()
+    try:
+        return Game.from_json(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def diary_text(game: Game) -> str:
+    """The whole diary as plain text, for printing or keeping."""
+    from .people import PEOPLE
+    lines = ["KLONDIKE BOUND: the diary of " + game.leader.name, ""]
+    for e in game.diary:
+        d = date.fromisoformat(e.day)
+        lines.append(f"{d:%B} {d.day}, {d.year}." + (" (my words)" if e.mine else ""))
+        lines.append("  " + e.text)
+        lines.append("")
+    if game.stories:
+        lines += ["", "STORIES WE COLLECTED", ""]
+        for key in game.stories:
+            p = PEOPLE[key]
+            lines += [f"{p.name}, {world.PLACES[p.place].name}", "  " + p.story, ""]
+    return "\n".join(lines)

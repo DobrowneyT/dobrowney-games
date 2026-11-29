@@ -1,0 +1,704 @@
+"""The rules. Every function takes the Game and changes it; none of them draw anything.
+
+The screens call these and show the Messages they return. A Message with choices
+also sets `game.pending`; the screen must then call `choose()` before anything else.
+"""
+from __future__ import annotations
+
+import math
+import random
+from dataclasses import dataclass, field
+from datetime import timedelta
+
+from . import events, world
+from .people import PEOPLE, people_at
+from .state import FOOD_PER_DAY, Game
+
+PACE_FACTOR = {"slow": 0.7, "steady": 1.0, "grueling": 1.3}
+PILOT_PRICE = 25
+PORTAGE_DAYS = 2
+TELEGRAPH_PRICE = 5
+SUMMIT_FOOD_PRICE = 0.30     # a trader at the summit sells food, dearly
+KITTEN_PRICE = 5
+SCURVY_AFTER = 100           # days without fresh food
+DAWSON_SEASON_DAYS = 100
+WAGE_PER_DAY = 8.0
+LIVING_COST_PER_DAY = 2.0
+
+
+@dataclass
+class Message:
+    title: str
+    text: str
+    choices: list[tuple[str, str]] = field(default_factory=list)   # (key, label)
+
+
+class Refused(Exception):
+    """The player asked for something the rules don't allow; str() says why."""
+
+
+# ---- shopping ------------------------------------------------------------------
+def here(g: Game) -> world.Place:
+    if g.place is None:
+        raise Refused("You are on the trail, not in a town.")
+    return world.PLACES[g.place]
+
+
+def prices(g: Game) -> dict[str, float]:
+    p = here(g)
+    if not p.price_factor:
+        return {}
+    return {k: world.shop_price(it, p) for k, it in world.ITEMS.items()}
+
+
+def cart_cost(g: Game, cart: dict[str, int]) -> float:
+    """Cart holds units to buy (negative = sell back, only at the price paid here)."""
+    pr = prices(g)
+    return round(sum(pr[k] * n for k, n in cart.items()), 2)
+
+
+def checkout(g: Game, cart: dict[str, int]) -> None:
+    pr = prices(g)
+    if not pr:
+        raise Refused("There is no shop here.")
+    for k, n in cart.items():
+        if k not in pr:
+            raise Refused(f"Nobody sells {k} here.")
+        if g.supplies[k] + n < 0:
+            raise Refused(f"You don't have that much {world.ITEMS[k].name.lower()}.")
+    cost = cart_cost(g, cart)
+    if cost > g.money + 1e-9:
+        raise Refused(f"That costs ${cost:,.2f} but you only have ${g.money:,.2f}.")
+    bought = []
+    for k, n in cart.items():
+        if n:
+            g.supplies[k] += n
+            it = world.ITEMS[k]
+            unit = it.unit if it.unit == "lb" or abs(n) == 1 else it.unit + "s"
+            bought.append(f"{n:,} {unit} of {it.name.lower()}" if it.unit == "lb"
+                          else f"{n} {unit} ({it.name.lower()})")
+    g.money = round(g.money - cost, 2)
+    if bought and cost > 0:
+        g.write(f"At {here(g).name} we bought {', '.join(bought)} for ${cost:,.2f}.")
+    g.days_since_fresh = 0
+
+
+# ---- travel ----------------------------------------------------------------------
+def fare(g: Game, leg: world.Leg) -> float:
+    if leg.mode not in world.PAID_MODES:
+        return 0.0
+    return round(world.FARE_PER_PERSON[leg.mode] * leg.km * len(g.living), 2)
+
+
+def carry_capacity(g: Game) -> float:
+    able = sum(1 for p in g.living if p.health >= 30 and not p.sick)
+    return able * world.PERSON_CARRIES + g.supplies["horses"] * world.HORSE_CARRIES
+
+
+def trips(g: Game) -> int:
+    """Times the party walks each stretch to move the whole outfit (relaying)."""
+    if g.flag("packers"):
+        return 1
+    cap = carry_capacity(g)
+    if cap <= 0:
+        return 99
+    return max(1, math.ceil(g.load_lb() / cap))
+
+
+def mode_now(g: Game, leg: world.Leg) -> str | None:
+    """How this leg is travelled today: boat legs become walks on the ice in mid-winter,
+    and can't be travelled at all while the ice forms or breaks up (None)."""
+    if leg.mode in (world.BOAT, world.UPRIVER) and not world.water_open(g.day):
+        return world.TRAIL if world.ice_road(g.day) else None
+    if leg.mode == world.RIVERBOAT and not world.water_open(g.day):
+        return None
+    return leg.mode
+
+
+def speed_km(g: Game, leg: world.Leg) -> float:
+    pace = PACE_FACTOR[g.pace]
+    mode = mode_now(g, leg) or leg.mode
+    if mode in world.PAID_MODES:
+        return world.KM_PER_DAY[mode]
+    if mode in (world.BOAT, world.UPRIVER):
+        return world.KM_PER_DAY[mode] * (0.8 + 0.2 * pace)
+    walk = world.WALK_KM_PER_DAY * pace * leg.rough
+    if mode == world.PASS:
+        walk *= world.PASS_FACTOR
+    if world.is_winter(g.day):
+        walk *= world.WINTER_TRAIL_FACTOR
+    if any(p.health < 30 or p.sick for p in g.living):
+        walk *= 0.8
+    # Relaying: walk each stretch several times. Real parties took months over the
+    # Chilkoot; this is gentler so the game keeps moving.
+    return walk / (1 + 0.5 * (trips(g) - 1))
+
+
+def estimate_days(g: Game, leg: world.Leg) -> int:
+    return max(1, math.ceil((leg.km - (g.km_done if g.leg == (leg.start, leg.end) else 0))
+                            / max(speed_km(g, leg), 0.1)))
+
+
+@dataclass
+class Departure:
+    leg: world.Leg
+    ok: bool
+    why: str = ""
+    fare: float = 0.0
+    days: int = 0
+
+
+def departures(g: Game) -> list[Departure]:
+    out = []
+    for leg in world.legs_from(g.place or ""):
+        why = departure_problem(g, leg)
+        out.append(Departure(leg, not why, why, fare(g, leg), estimate_days(g, leg)))
+    return out
+
+
+def departure_problem(g: Game, leg: world.Leg) -> str:
+    mode = mode_now(g, leg)
+    if mode is None:
+        return ("The ice isn't safe: wait for December to walk on it, or late May "
+                "for open water.")
+    if mode in (world.BOAT, world.UPRIVER) and not g.boat:
+        return "You need a boat."
+    if fare(g, leg) > g.money:
+        return f"The fare is ${fare(g, leg):,.2f}."
+    return ""
+
+
+def depart(g: Game, to: str) -> list[Message]:
+    if g.pending:
+        raise Refused("Decide first.")
+    leg = next((l for l in world.legs_from(g.place or "") if l.end == to), None)
+    if leg is None:
+        raise Refused("You can't go that way from here.")
+    why = departure_problem(g, leg)
+    if why:
+        raise Refused(why)
+    msgs = []
+    cost = fare(g, leg)
+    if cost:
+        g.money = round(g.money - cost, 2)
+    mode = mode_now(g, leg)
+    horses = g.supplies["horses"]
+    if horses and (mode in (world.BOAT, world.UPRIVER) or leg.end == "chilkoot"):
+        price = round(world.ITEMS["horses"].price * 0.4 * horses, 2)
+        g.supplies["horses"] = 0
+        g.money = round(g.money + price, 2)
+        why = ("Horses can't climb the Golden Stairs" if leg.end == "chilkoot"
+               else "Horses can't ride in our boat")
+        text = f"{why}, so we sold our {horses} horse{'s' * (horses > 1)} for ${price:,.2f}."
+        g.write(text)
+        msgs.append(Message("Goodbye, horses", text))
+    if g.boat and leg.mode in world.FOOT_MODES:   # (walking on river ice: drag it along)
+        g.boat = False
+        g.write("We left our boat behind and set off on foot.")
+    how = "on foot over the river ice" if mode != leg.mode else world.MODE_WORDS[leg.mode]
+    g.write(f"Left {world.PLACES[leg.start].name} {how} for "
+            f"{world.PLACES[leg.end].name}." + (f" The fare was ${cost:,.2f}." if cost else ""))
+    g.place, g.leg, g.km_done = None, (leg.start, leg.end), 0.0
+    return msgs
+
+
+def travel_day(g: Game, rng: random.Random) -> list[Message]:
+    """Travel one day along the current leg."""
+    leg = g.current_leg()
+    if leg is None or g.pending or g.over:
+        raise Refused("You aren't travelling.")
+    mode = mode_now(g, leg)
+    if mode is None:
+        g.pending = "frozen"
+        return [_frozen_message()]
+    km = speed_km(g, leg)
+    activity = "paid" if mode in world.PAID_MODES else (
+        "boat" if mode in (world.BOAT, world.UPRIVER) else "foot")
+    msgs = []
+    ev = events.roll(g, rng, activity, leg)
+    if ev:
+        msgs.append(Message(ev.title, ev.text, ev.choices))
+        if ev.choices:
+            g.pending = ev.key
+        if ev.lose_day:
+            km = 0
+    msgs += pass_day(g, rng, activity, leg)
+    if g.over:
+        return msgs
+    g.km_done = min(leg.km, g.km_done + km)
+    if g.km_done >= leg.km:
+        msgs += arrive(g, rng)
+    elif mode_now(g, leg) is None and not g.pending:
+        g.pending = "frozen"
+        msgs.append(_frozen_message())
+    return msgs
+
+
+def _frozen_message() -> Message:
+    return Message("Ice on the river",
+                   "The river ice isn't safe: too thin to walk on, too thick for a boat. "
+                   "We have to stop and build a cabin until it's safe to go on.",
+                   [("camp", "Build a cabin")])
+
+
+def pass_day(g: Game, rng: random.Random, activity: str, leg: world.Leg | None = None) -> list[Message]:
+    """One day goes by: eat, get healthier or weaker, maybe lose a horse."""
+    msgs = []
+    living = g.living
+    need = FOOD_PER_DAY[g.rations] * len(living)
+    starving = g.supplies["food"] < need
+    g.supplies["food"] = max(0, int(round(g.supplies["food"] - need)))
+    if starving and not g.flag("told_no_food"):
+        g.flags.append("told_no_food")
+        msgs.append(Message("Out of food!", "We have run out of food. We need to hunt, "
+                            "fish or reach a trading post soon."))
+    if not starving and "told_no_food" in g.flags:
+        g.flags.remove("told_no_food")
+    g.days_since_fresh += 1
+    if g.days_since_fresh > SCURVY_AFTER and g.supplies["medicine"] > 0:
+        g.supplies["medicine"] -= 1
+        g.days_since_fresh = SCURVY_AFTER // 2
+        g.write("We are tired and our gums are sore: the start of scurvy. We used a "
+                "medicine kit's lime juice.")
+    winter = world.is_winter(g.day)
+    warm = g.supplies["clothing"] >= len(living)
+    for p in living:
+        d = {"filling": 2, "meager": 0, "bare": -2}[g.rations]
+        if starving:
+            d = -8
+        if activity == "foot":
+            d += {"slow": 0, "steady": -1, "grueling": -3}[g.pace]
+        elif activity == "boat":
+            d += -1 if g.pace == "grueling" else 0
+        elif activity == "rest":
+            d += 3
+        elif activity == "camp":
+            d += 1
+        if winter and activity in ("foot", "boat", "rest"):
+            d += -1 if warm else -5
+        elif winter and activity == "camp" and not warm:
+            d -= 2
+        if g.days_since_fresh > SCURVY_AFTER:
+            d -= 2
+        if p.sick:
+            d -= 2
+            chance = 0.25 if activity in ("rest", "camp") else 0.12
+            if g.supplies["medicine"]:
+                chance += 0.15
+            if rng.random() < chance:
+                p.sick = False
+                if g.supplies["medicine"]:
+                    g.supplies["medicine"] -= 1
+                g.write(f"{p.name} is feeling better.")
+        p.health = max(0, min(100, p.health + d))
+        if not p.alive:
+            text = (f"{p.name} has died. We buried {p.name} beside the trail and "
+                    f"marked the place with stones.")
+            g.write(text)
+            msgs.append(Message("Sad news", text))
+    if leg and g.supplies["horses"] and activity == "foot":
+        risk = 0.06 if leg.start in ("skagway", "white_pass") else (
+            0.02 if leg.start in ("ashcroft", "quesnel", "hazelton", "fort_st_john", "fort_nelson") else 0.005)
+        if rng.random() < risk:
+            g.supplies["horses"] -= 1
+            text = ("One of our horses slipped on the rocks and died. People call "
+                    "this the Dead Horse Trail." if leg.start in ("skagway", "white_pass")
+                    else "One of our horses died. There was too little grass to eat.")
+            g.write(text)
+            msgs.append(Message("A horse is lost", text))
+    g.day += timedelta(days=1)
+    check_over(g)
+    return msgs
+
+
+def check_over(g: Game) -> None:
+    if g.over:
+        return
+    if not g.living:
+        g.over = "lost"
+        g.ending = "Everyone in the party has died. The trail to the Klondike was too hard."
+        g.write(g.ending)
+    elif g.day > world.latest_date():
+        g.over = "lost"
+        g.ending = ("Another winter is coming, and we still haven't reached Dawson. The "
+                    "gold rush is over: we'll go home with our stories instead.")
+        g.write(g.ending)
+
+
+def arrive(g: Game, rng: random.Random) -> list[Message]:
+    leg = g.current_leg()
+    assert leg
+    p = world.PLACES[leg.end]
+    g.place, g.leg, g.km_done = p.key, None, 0.0
+    if p.key not in g.visited:
+        g.visited.append(p.key)
+    if "packers" in g.flags and p.key == "bennett":
+        g.flags.remove("packers")
+    g.write(f"Arrived at {p.name}.")
+    if p.price_factor:
+        g.days_since_fresh = 0
+    msgs = [Message(p.name, p.blurb)]
+    if p.mounties_check:
+        need = world.FOOD_FOR_THE_MOUNTIES * len(g.living)
+        if g.supplies["food"] >= need:
+            g.write("The Mounties checked our outfit and let us into Canada.")
+            msgs.append(Message("The Mounties", "The North-West Mounted Police check "
+                                f"your outfit: {g.supplies['food']:,} lb of food. "
+                                "'That will do. Welcome to Canada!'"))
+        else:
+            g.pending = "mounties"
+            short = need - g.supplies["food"]
+            cost = round(short * SUMMIT_FOOD_PRICE, 2)
+            choices = [("buy", f"Buy {short:,} lb from a trader here (${cost:,.2f})")] \
+                if g.money >= cost else []
+            choices += [("back", "Go back down and buy more food"),
+                        ("home", "Give up and go home")]
+            msgs.append(Message(
+                "The Mounties stop you",
+                f"'You need {need:,} lb of food to enter the Yukon, a year's worth for "
+                f"each of you. You have {g.supplies['food']:,} lb. Nobody starves in "
+                "the Yukon on my watch.'", choices))
+    if p.rapids:
+        g.pending = "rapids"
+        choices = [("pilot", f"Hire a pilot (${PILOT_PRICE})")] if p.key == "miles_canyon" else []
+        choices += [("portage", f"Carry everything around ({PORTAGE_DAYS} days)"),
+                    ("run", "Run the rapids ourselves")]
+        msgs.append(Message(f"{p.name}!", "How will you get past the rapids?", choices))
+    if p.key == "dawson":
+        g.pending = "dawson"
+        g.write("We made it to Dawson City!")
+        msgs.append(Message("Dawson City!", dawson_intro(g), dawson_choices(g)))
+    return msgs
+
+
+# ---- things to do at a place ----------------------------------------------------
+@dataclass
+class Action:
+    key: str
+    label: str
+    ok: bool = True
+    why: str = ""
+
+
+def actions(g: Game) -> list[Action]:
+    if g.pending or g.over:
+        return []
+    if g.place is None:
+        leg = g.current_leg()
+        if leg is None or leg.mode in world.PAID_MODES:
+            return []
+        acts = [Action("rest", "Rest for a day"), Action("hunt", "Hunt and fish for a day")]
+        if mode_now(g, leg) is None:
+            acts.append(Action("camp", "Build a cabin and wait for spring"))
+        return acts
+    p = here(g)
+    acts = []
+    if p.price_factor:
+        acts.append(Action("shop", "Visit the store"))
+    if people_at(p.key):
+        acts.append(Action("talk", "Talk to people"))
+    if world.can_build_boat(p.key) and not g.boat:
+        acts.append(Action("build", f"Build a boat ({world.BOAT_BUILD_DAYS} days)",
+                           g.supplies["tools"] > 0, "You need tools."))
+    if p.sells_boats and not g.boat:
+        acts.append(Action("buy_boat", f"Buy a boat (${world.BOAT_PRICE:.0f})",
+                           g.money >= world.BOAT_PRICE, "Not enough money."))
+    if p.packers and not g.flag("packers"):
+        cost = packer_cost(g)
+        acts.append(Action("packers", f"Hire packers to carry your outfit (${cost:,.0f})",
+                           g.money >= cost, "Not enough money."))
+    if p.key == "skagway" and not g.flag("telegraph"):
+        acts.append(Action("telegraph", f"Send a telegram home (${TELEGRAPH_PRICE})",
+                           g.money >= TELEGRAPH_PRICE, "Not enough money."))
+    if any(mode_now(g, d.leg) is None for d in departures(g)):
+        acts.append(Action("camp", "Build a cabin and wait for spring"))
+    acts.append(Action("rest", "Rest for a day"))
+    if p.kind not in ("city",):
+        acts.append(Action("hunt", "Hunt and fish for a day"))
+    return acts
+
+
+def food_for_climb(g: Game, leg: world.Leg) -> int:
+    """Food to carry from the bottom so the Mounties at the top are happy."""
+    days = estimate_days(g, leg)
+    eaten = FOOD_PER_DAY[g.rations] * len(g.living) * days
+    return int(world.FOOD_FOR_THE_MOUNTIES * len(g.living) + eaten)
+
+
+def packer_cost(g: Game) -> float:
+    return round(g.load_lb() * world.PACKER_PRICE_PER_LB, 2)
+
+
+def do(g: Game, key: str, rng: random.Random) -> list[Message]:
+    """Do one of actions(); shopping and talking have their own functions."""
+    act = next((a for a in actions(g) if a.key == key), None)
+    if act is None:
+        raise Refused("You can't do that here.")
+    if not act.ok:
+        raise Refused(act.why)
+    if key == "rest":
+        g.write("We rested for a day.")
+        return pass_day(g, rng, "rest")
+    if key == "hunt":
+        return hunt(g, rng)
+    if key == "build":
+        msgs = []
+        for _ in range(world.BOAT_BUILD_DAYS):
+            msgs += pass_day(g, rng, "rest")
+            if g.over:
+                return msgs
+        g.boat = True
+        g.write("We cut trees, sawed them into planks and built our own boat. It "
+                "leaks a little, but it floats!")
+        return msgs + [Message("A boat!", "After ten days of sawing and hammering, "
+                               "your boat is ready.")]
+    if key == "buy_boat":
+        g.money = round(g.money - world.BOAT_PRICE, 2)
+        g.boat = True
+        g.write(f"We bought a boat for ${world.BOAT_PRICE:.0f}.")
+        return [Message("A boat!", "You bought a sturdy boat.")]
+    if key == "packers":
+        cost = packer_cost(g)
+        g.money = round(g.money - cost, 2)
+        g.flags.append("packers")
+        g.write(f"We hired packers to carry our outfit to Lake Bennett for ${cost:,.2f}.")
+        return [Message("Packers hired", "The packers will carry your outfit over the "
+                        "pass. You only have to carry yourselves!")]
+    if key == "telegraph":
+        g.money -= TELEGRAPH_PRICE
+        g.flags.append("telegraph")
+        text = ("We paid $5 to send a telegram home. Later we found out the telegraph "
+                "wire went into the wall and stopped there: there is no telegraph line "
+                "to Skagway at all! The office belongs to Soapy Smith's gang.")
+        g.write(text)
+        return [Message("A telegram home", text)]
+    if key == "camp":
+        return winter_camp(g, rng)
+    raise Refused("You can't do that here.")
+
+
+def hunt(g: Game, rng: random.Random) -> list[Message]:
+    summer = g.day.month in (5, 6, 7, 8, 9)
+    lb = rng.randint(0, 60 if summer else 35)
+    if g.flag("dog"):
+        lb = int(lb * 1.5)
+    msgs = pass_day(g, rng, "rest")
+    if g.over:
+        return msgs
+    g.supplies["food"] += lb
+    if lb:
+        g.days_since_fresh = 0
+        text = f"We hunted and fished all day and brought back {lb} lb of fresh food."
+    else:
+        text = "We hunted and fished all day but caught nothing."
+    g.write(text)
+    return msgs + [Message("Hunting and fishing", text)]
+
+
+def talk(g: Game, key: str) -> str:
+    p = PEOPLE[key]
+    if g.place != p.place:
+        raise Refused("They aren't here.")
+    if key not in g.stories:
+        g.stories.append(key)
+        g.write(f"We met {p.name}, {p.who}. Their story is in the back of this diary.")
+    return p.story
+
+
+def camp_until(g: Game):
+    """The day travel is possible again from here: open water, or a walkable ice road."""
+    d = g.day
+    legs = [g.current_leg()] if g.leg else [x.leg for x in departures(g)]
+    while d < world.next_ice_out(g.day):
+        probe = Game(party=g.party, day=d, boat=g.boat)
+        if any(mode_now(probe, leg) for leg in legs):
+            return d
+        d += timedelta(days=1)
+    return world.next_ice_out(g.day)
+
+
+def winter_camp(g: Game, rng: random.Random) -> list[Message]:
+    """Wait in a cabin until travel is possible, or until the food runs low."""
+    start, end = g.day, camp_until(g)
+    msgs = []
+    g.write("We built a log cabin to wait until we can travel again.")
+    week = FOOD_PER_DAY[g.rations] * len(g.living) * 7
+    while g.day < end and not g.over:
+        if g.supplies["food"] < week:
+            text = ("Our food is almost gone. We have to hunt, eat less, or set off "
+                    "and hope to find more.")
+            g.write(text)
+            return msgs + [Message("Food is running low", text)]
+        msgs += [m for m in pass_day(g, rng, "camp") if m.title == "Sad news"]
+    if g.over:
+        return msgs
+    days = (g.day - start).days
+    ice = world.ice_road(g.day) and not world.water_open(g.day)
+    text = (f"After {days} days in our cabin, " + (
+        "the river is frozen solid. We can walk on the ice!" if ice else
+        "the ice is breaking up. Spring is here, and we can travel again!"))
+    g.write(text)
+    return msgs + [Message("Time to go!", text)]
+
+
+# ---- choices -----------------------------------------------------------------------
+def choose(g: Game, choice: str, rng: random.Random) -> list[Message]:
+    kind = g.pending
+    if not kind:
+        raise Refused("There is nothing to decide.")
+    g.pending = None
+    if kind == "mounties":
+        return _mounties(g, choice)
+    if kind == "rapids":
+        return _rapids(g, choice, rng)
+    if kind == "frozen":
+        return winter_camp(g, rng)
+    if kind == "dawson":
+        return finish(g, choice, rng)
+    if kind in events.CHOICES:
+        return [Message(*events.CHOICES[kind](g, choice, rng))]
+    raise Refused("Unknown choice.")
+
+
+def _mounties(g: Game, choice: str) -> list[Message]:
+    if choice == "home":
+        g.over = "home"
+        g.ending = "We turned around and went home. Maybe next year!"
+        g.write(g.ending)
+        return [Message("Going home", g.ending)]
+    if choice == "buy":
+        short = world.FOOD_FOR_THE_MOUNTIES * len(g.living) - g.supplies["food"]
+        cost = round(short * SUMMIT_FOOD_PRICE, 2)
+        if g.money >= cost:
+            g.money = round(g.money - cost, 2)
+            g.supplies["food"] += short
+            g.write(f"We bought {short:,} lb of food from a trader at the summit for "
+                    f"${cost:,.2f}, and the Mounties let us into Canada.")
+            return [Message("Into Canada", "With enough food, the Mounties wave you "
+                            "through. Welcome to Canada!")]
+    back = {"white_pass": "skagway", "chilkoot": "dyea"}[g.place]
+    g.place = back
+    g.day += timedelta(days=2)
+    g.write(f"The Mounties turned us back. We walked back down to {world.PLACES[back].name} "
+            "to buy more food.")
+    return [Message("Back down the pass", f"You walk back to {world.PLACES[back].name}. "
+                    "Buy enough food, then try again.")]
+
+
+def _rapids(g: Game, choice: str, rng: random.Random) -> list[Message]:
+    name = here(g).name
+    if choice == "pilot" and g.money >= PILOT_PRICE:
+        g.money -= PILOT_PRICE
+        g.write(f"We paid a pilot ${PILOT_PRICE} to take our boat through {name}. "
+                "What a ride!")
+        return [Message("Safe!", "The pilot steers you through the rapids. Everyone "
+                        "is soaked, but safe.")]
+    if choice in ("portage", "pilot"):
+        msgs = []
+        for _ in range(PORTAGE_DAYS):
+            msgs += pass_day(g, rng, "foot")
+        g.write(f"We carried our boat and everything in it around {name}.")
+        return msgs + [Message("Safe!", "It took a lot of work, but you and your "
+                               "outfit are past the rapids.")]
+    r = rng.random()
+    if r < 0.65:
+        g.write(f"We ran {name} ourselves, and made it!")
+        return [Message("Whoosh!", "The boat flies through the rapids. You made it!")]
+    if r < 0.9:
+        lost = g.supplies["food"] // 5
+        g.supplies["food"] -= lost
+        text = f"Our boat hit a rock in {name}. We got through, but lost {lost:,} lb of food."
+        g.write(text)
+        return [Message("Crash!", text)]
+    lost = g.supplies["food"] // 2
+    g.supplies["food"] -= lost
+    victim = rng.choice(g.living)
+    victim.health = max(1, victim.health - 40)
+    text = (f"Our boat was wrecked in {name}! {victim.name} was pulled from the water, "
+            f"badly hurt. We lost {lost:,} lb of food and spent three days fixing the boat.")
+    for _ in range(3):
+        pass_day(g, rng, "rest")
+    g.write(text)
+    return [Message("Wrecked!", text)]
+
+
+# ---- Dawson and the score ---------------------------------------------------------
+def dawson_food_price(g: Game) -> float:
+    """Food was scarce in Dawson in the winter of 1897-98, and worth a fortune."""
+    return 1.0 if (g.day.year, g.day.month) < (1898, 7) else 0.25
+
+
+def dawson_intro(g: Game) -> str:
+    return ("Dawson City at last! The best creeks were all claimed long ago, but there "
+            f"is still money to be made. Food is selling for ${dawson_food_price(g):.2f} a "
+            "pound here. How will you try to strike it rich?")
+
+
+def dawson_choices(g: Game) -> list[tuple[str, str]]:
+    mine = "Work a gold claim" + ("" if g.supplies["tools"] else " (you need tools)")
+    return [("mine", mine), ("wages", "Work for wages on someone else's claim"),
+            ("business", "Sell your extra food and open a business")]
+
+
+def finish(g: Game, plan: str, rng: random.Random) -> list[Message]:
+    if plan == "mine" and not g.supplies["tools"]:
+        g.pending = "dawson"
+        return [Message("No tools", "You need tools to mine. Choose something else.",
+                        dawson_choices(g))]
+    workers = [p for p in g.living if p.health >= 30] or g.living[:1]
+    strength = sum(p.health for p in workers) / (100 * world.PARTY_SIZE)
+    if plan == "mine":
+        r = rng.random()
+        if r < 0.10:
+            base, words = rng.randint(8000, 20000), "a rich pocket of gold! Nuggets as big as beans!"
+        elif r < 0.40:
+            base, words = rng.randint(1500, 5000), "good gold, pan after pan."
+        elif r < 0.80:
+            base, words = rng.randint(200, 900), "a little gold dust, but not much."
+        else:
+            base, words = 0, "nothing at all. The claim was empty."
+        g.gold = round(base * max(strength, 0.2), 2)
+        text = f"You dug all summer and found {words} Your gold is worth ${g.gold:,.0f}."
+    elif plan == "wages":
+        earned = WAGE_PER_DAY * DAWSON_SEASON_DAYS * len(workers)
+        g.money += earned
+        text = (f"Shovelling dirt on other people's claims all summer earned ${earned:,.0f}. "
+                "Hard work, but steady pay!")
+    else:
+        food_money = round(g.supplies["food"] * dawson_food_price(g), 2)
+        g.supplies["food"] = 0
+        shop = rng.randint(500, 3000) * max(strength, 0.3)
+        g.money += food_money + shop
+        text = (f"You sold your extra food for ${food_money:,.0f} and opened a "
+                f"bakery that earned ${shop:,.0f}. Selling to miners pays!")
+    cost = LIVING_COST_PER_DAY * DAWSON_SEASON_DAYS * len(g.living)
+    g.money = round(g.money - min(cost, g.money), 2)
+    g.day += timedelta(days=DAWSON_SEASON_DAYS)
+    g.over = "won"
+    s = score(g)
+    g.ending = f"{text} {s['title']}"
+    g.write(text)
+    if g.flag("kitten"):
+        g.write("Someone offered us an ounce of gold for our kitten. No way!")
+    return [Message("Your summer in the Klondike", g.ending)]
+
+
+def score(g: Game) -> dict:
+    wealth = round(g.money + g.gold)
+    route = world.route_of(g.visited)
+    bonus = world.ROUTES[route][1] if route else 1.0
+    base = wealth + 300 * len(g.living) + 100 * len(g.stories)
+    total = round(base * bonus) if g.over == "won" else 100 * len(g.stories)
+    if g.over != "won":
+        title = "You didn't reach the gold fields, but you collected stories."
+    elif wealth >= 6000:
+        title = "You struck it rich!"
+    elif wealth >= 2000:
+        title = "You did well in the Klondike."
+    elif wealth >= 500:
+        title = "You made a living."
+    else:
+        title = "The Klondike was a hard lesson, but you made it."
+    return {"wealth": wealth, "living": len(g.living), "stories": len(g.stories),
+            "route": world.ROUTES[route][0] if route else "", "bonus": bonus,
+            "total": total, "title": title}

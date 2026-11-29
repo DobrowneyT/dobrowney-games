@@ -1,0 +1,322 @@
+import random
+from datetime import date
+
+import pytest
+
+from klondike_bound import engine, events, world
+from klondike_bound.engine import Refused
+from klondike_bound.state import new_game
+
+
+def game(**supplies):
+    g = new_game(["Ada", "Ben", "Cora"])
+    g.supplies.update(supplies)
+    return g
+
+
+def at(g, place, day=None):
+    g.place, g.leg, g.km_done = place, None, 0.0
+    if place not in g.visited:
+        g.visited.append(place)
+    if day:
+        g.day = day
+    return g
+
+
+def rng(seed=1):
+    return random.Random(seed)
+
+
+class NoEvents:
+    """Patch events.roll so travel is predictable."""
+    def __init__(self, mp):
+        mp.setattr(events, "roll", lambda *a, **k: None)
+
+
+# ---- shopping ---------------------------------------------------------------------
+def test_checkout_buys_and_writes_the_diary():
+    g = game()
+    engine.checkout(g, {"food": 1000, "tools": 1})
+    assert g.supplies["food"] == 1000 and g.supplies["tools"] == 1
+    assert g.money == world.START_MONEY - 100 - 40
+    assert "1,000 lb of food" in g.diary[-1].text
+
+
+def test_checkout_refuses_what_you_cant_afford_or_dont_have():
+    g = game()
+    with pytest.raises(Refused):
+        engine.checkout(g, {"food": 100000})
+    with pytest.raises(Refused):
+        engine.checkout(g, {"tools": -1})
+    assert g.money == world.START_MONEY
+
+
+def test_selling_back_refunds():
+    g = game()
+    engine.checkout(g, {"food": 500})
+    engine.checkout(g, {"food": -500})
+    assert g.money == world.START_MONEY and g.supplies["food"] == 0
+
+
+def test_prices_follow_the_place():
+    g = at(game(), "dawson")
+    assert engine.prices(g)["food"] == 0.30
+    with pytest.raises(Refused):
+        engine.checkout(at(game(), "white_pass"), {"food": 10})
+
+
+# ---- travel -----------------------------------------------------------------------
+def test_train_fare_and_trip(monkeypatch):
+    NoEvents(monkeypatch)
+    g = game(food=500)
+    engine.depart(g, "calgary")
+    assert g.money == round(world.START_MONEY - 0.03 * 1330 * 3, 2)
+    days = 0
+    while g.leg:
+        engine.travel_day(g, rng())
+        days += 1
+    assert g.place == "calgary" and days == 3
+    assert g.visited == ["winnipeg", "calgary"]
+
+
+def test_heavy_loads_are_relayed():
+    g = at(game(food=3000), "dyea")
+    leg = next(l for l in world.LEGS if l.end == "chilkoot")
+    slow = engine.speed_km(g, leg)
+    assert engine.trips(g) == 10
+    g.flags.append("packers")
+    assert engine.speed_km(g, leg) > 5 * slow
+
+
+def test_horses_carry_but_not_up_the_golden_stairs():
+    g = at(game(food=1000, horses=4), "dyea")
+    assert engine.trips(g) == 1
+    msgs = engine.depart(g, "chilkoot")
+    assert g.supplies["horses"] == 0 and "Golden Stairs" in msgs[0].text
+
+
+def test_boat_legs_need_a_boat_and_open_water():
+    g = at(game(tools=1), "bennett", date(1898, 6, 1))
+    assert engine.departures(g)[0].why == "You need a boat."
+    with pytest.raises(Refused):
+        engine.depart(g, "miles_canyon")
+    engine.do(g, "build", rng())
+    assert g.boat and g.day == date(1898, 6, 11)
+    g.day = date(1898, 10, 20)
+    assert "ice" in engine.departures(g)[0].why
+    assert "camp" in [a.key for a in engine.actions(g)]
+
+
+def test_frozen_rivers_can_be_walked_in_midwinter():
+    g = at(game(food=500), "stewart_river", date(1898, 1, 10))
+    leg = engine.departures(g)[0].leg
+    assert engine.mode_now(g, leg) == world.TRAIL
+    assert engine.departures(g)[0].ok                  # no boat needed on the ice
+    g.day = date(1898, 4, 10)
+    assert engine.mode_now(g, leg) is None
+
+
+def test_river_freezing_mid_trip_stops_the_boat(monkeypatch):
+    NoEvents(monkeypatch)
+    g = at(game(food=3000), "fort_selkirk", date(1897, 10, 8))
+    g.boat = True
+    engine.depart(g, "dawson")
+    msgs = []
+    while not g.pending:
+        msgs += engine.travel_day(g, rng())
+    assert g.pending == "frozen" and g.leg
+    out = engine.choose(g, "camp", rng())
+    assert g.day == date(1897, 12, 1)                    # ice road from December
+    assert out[-1].title == "Time to go!"
+
+
+def test_food_and_health(monkeypatch):
+    NoEvents(monkeypatch)
+    g = game(food=10)
+    engine.pass_day(g, rng(), "rest")
+    assert g.supplies["food"] == 0
+    hurt = g.party[0].health
+    msgs = engine.pass_day(g, rng(), "foot")
+    assert g.party[0].health < hurt
+    assert any(m.title == "Out of food!" for m in engine.pass_day(game(), rng(), "foot"))
+
+
+def test_everyone_dying_ends_the_game():
+    g = game()
+    for p in g.party:
+        p.health = 1
+    engine.pass_day(g, rng(), "foot")
+    assert g.over == "lost" and not g.living
+
+
+def test_running_out_of_time_ends_the_game():
+    g = game(food=100)
+    g.day = world.latest_date()
+    engine.pass_day(g, rng(), "rest")
+    assert g.over == "lost"
+
+
+def test_rest_and_hunt_on_the_trail():
+    g = game(food=0)
+    g.place, g.leg = None, ("ashcroft", "quesnel")
+    keys = [a.key for a in engine.actions(g)]
+    assert keys == ["rest", "hunt"]
+    g.day = date(1898, 7, 1)
+    engine.do(g, "hunt", random.Random(3))
+    assert g.supplies["food"] > 0 and g.days_since_fresh == 0
+
+
+def test_no_actions_on_a_train():
+    g = game()
+    engine.depart(g, "calgary")
+    assert engine.actions(g) == []
+
+
+# ---- the Mounties -------------------------------------------------------------------
+def summit(food, money=world.START_MONEY):
+    g = at(game(food=food), "dyea")
+    g.money = money
+    g.place, g.leg, g.km_done = None, ("dyea", "chilkoot"), 26.9
+    return g
+
+
+def test_mounties_let_a_full_outfit_through(monkeypatch):
+    NoEvents(monkeypatch)
+    g = summit(4000)
+    msgs = engine.travel_day(g, rng())
+    assert g.place == "chilkoot" and not g.pending
+    assert any(m.title == "The Mounties" for m in msgs)
+
+
+def test_mounties_turn_back_and_trader_sells(monkeypatch):
+    NoEvents(monkeypatch)
+    g = summit(3000)
+    msgs = engine.travel_day(g, rng())
+    stop = next(m for m in msgs if m.title == "The Mounties stop you")
+    assert [c for c, _ in stop.choices] == ["buy", "back", "home"]
+    engine.choose(g, "buy", rng())
+    assert g.supplies["food"] == 3450 and not g.pending
+
+
+def test_mounties_back_down_or_home(monkeypatch):
+    NoEvents(monkeypatch)
+    g = summit(500, money=0)
+    msgs = engine.travel_day(g, rng())
+    assert [c for c, _ in msgs[-1].choices] == ["back", "home"]
+    engine.choose(g, "back", rng())
+    assert g.place == "dyea"
+    g2 = summit(500, money=0)
+    engine.travel_day(g2, rng())
+    engine.choose(g2, "home", rng())
+    assert g2.over == "home"
+
+
+def test_food_for_the_climb_includes_what_you_eat():
+    g = at(game(food=3500), "dyea")
+    leg = next(l for l in world.LEGS if l.end == "chilkoot")
+    assert engine.food_for_climb(g, leg) > 3450
+
+
+# ---- rapids, places, easter eggs ----------------------------------------------------
+def rapids(choice, seed=1, money=100):
+    g = at(game(food=1000), "miles_canyon", date(1898, 6, 20))
+    g.boat, g.pending, g.money = True, "rapids", money
+    msgs = engine.choose(g, choice, random.Random(seed))
+    return g, msgs
+
+
+def test_rapids_pilot_and_portage():
+    g, msgs = rapids("pilot")
+    assert g.money == 75 and msgs[-1].title == "Safe!" and g.supplies["food"] == 1000
+    g, msgs = rapids("portage")
+    assert g.day == date(1898, 6, 22) and msgs[-1].title == "Safe!"
+
+
+def test_running_the_rapids_can_go_any_way():
+    titles = {rapids("run", seed)[1][-1].title for seed in range(60)}
+    assert titles == {"Whoosh!", "Crash!", "Wrecked!"}
+
+
+def test_talking_collects_a_story_once():
+    g = at(game(), "dawson")
+    story = engine.talk(g, "jim")
+    assert "Bonanza" in story and g.stories == ["jim"]
+    engine.talk(g, "jim")
+    assert g.stories == ["jim"]
+    with pytest.raises(Refused):
+        engine.talk(g, "steele")
+
+
+def test_soapy_smiths_telegraph():
+    g = at(game(), "skagway")
+    engine.do(g, "telegraph", rng())
+    assert g.money == world.START_MONEY - 5 and "wall" in g.diary[-1].text
+    assert "telegraph" not in [a.key for a in engine.actions(g)]
+
+
+def test_packers_carry_until_bennett(monkeypatch):
+    NoEvents(monkeypatch)
+    g = at(game(food=1000), "skagway")
+    cost = engine.packer_cost(g)
+    engine.do(g, "packers", rng())
+    assert g.flag("packers") and g.money == round(world.START_MONEY - cost, 2)
+    assert engine.trips(g) == 1
+
+
+def test_the_cat_raft(monkeypatch):
+    g = at(game(food=500), "hootalinqua", date(1898, 6, 20))
+    g.boat = True
+    engine.depart(g, "five_finger")
+    monkeypatch.setattr(events, "roll", lambda g, r, a, l: events._kitten(g, r))
+    msgs = engine.travel_day(g, rng())
+    assert g.pending == "kitten" and msgs[0].choices
+    engine.choose(g, "yes", rng())
+    assert g.flag("kitten") and g.money == world.START_MONEY - 5
+
+
+def test_every_event_can_happen():
+    for kind in events.KINDS:
+        g = at(game(food=500, horses=2), "skagway")
+        ev = kind.apply(g, rng())
+        assert ev.title and ev.text
+
+
+def test_winter_camp_stops_when_food_runs_low():
+    g = at(game(food=200), "bennett", date(1897, 11, 1))
+    msgs = engine.do(g, "camp", rng())
+    assert msgs[-1].title == "Food is running low"
+    assert g.day < date(1897, 12, 1) and not g.over
+
+
+# ---- Dawson -----------------------------------------------------------------------------
+def dawson(plan, seed=1, **supplies):
+    g = at(game(**supplies), "dawson", date(1898, 6, 1))
+    g.pending = "dawson"
+    msgs = engine.choose(g, plan, random.Random(seed))
+    return g, msgs
+
+
+def test_wages():
+    g, _ = dawson("wages")
+    assert g.over == "won"
+    assert g.money == world.START_MONEY + 8 * 100 * 3 - 2 * 100 * 3
+
+
+def test_selling_food_in_the_hungry_winter():
+    g, _ = dawson("business", food=1000)
+    assert g.supplies["food"] == 0 and g.money > world.START_MONEY + 1000
+
+
+def test_mining_needs_tools():
+    g, msgs = dawson("mine")
+    assert g.pending == "dawson" and not g.over
+    g, _ = dawson("mine", tools=1)
+    assert g.over == "won"
+
+
+def test_score_rewards_hard_routes():
+    g, _ = dawson("wages")
+    easy = engine.score(g)["total"]
+    g.visited.append("peace_river")
+    assert engine.score(g)["total"] == round(easy * 2)
+    assert "lives" not in engine.score(g)

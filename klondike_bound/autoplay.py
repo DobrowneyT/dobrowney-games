@@ -1,0 +1,128 @@
+"""A simple robot player: follows a list of places, buys a sensible outfit and makes
+safe choices. Used by the tests and to check the game's balance:
+
+    python -m klondike_bound.autoplay            # every route, 200 games each
+"""
+from __future__ import annotations
+
+import random
+import sys
+from dataclasses import dataclass
+
+from . import engine, world
+from .state import Game, new_game
+
+ROUTE_PLANS = {
+    "white_pass": ["calgary", "ashcroft", "vancouver", "skagway", "white_pass", "bennett",
+                   "miles_canyon", "hootalinqua", "five_finger", "fort_selkirk", "dawson"],
+    "chilkoot": ["calgary", "ashcroft", "vancouver", "dyea", "chilkoot", "bennett",
+                 "miles_canyon", "hootalinqua", "five_finger", "fort_selkirk", "dawson"],
+    "stikine": ["calgary", "ashcroft", "vancouver", "wrangell", "telegraph_creek", "teslin",
+                "hootalinqua", "five_finger", "fort_selkirk", "dawson"],
+    "ashcroft": ["calgary", "ashcroft", "quesnel", "hazelton", "telegraph_creek", "teslin",
+                 "hootalinqua", "five_finger", "fort_selkirk", "dawson"],
+    "mackenzie": ["calgary", "edmonton", "athabasca_landing", "fort_smith", "fort_simpson",
+                  "fort_mcpherson", "wind_river", "stewart_river", "dawson"],
+    "overland": ["calgary", "edmonton", "peace_river", "fort_st_john", "fort_nelson",
+                 "pelly_banks", "fort_selkirk", "dawson"],
+}
+
+OUTFITS = {   # units bought in Winnipeg
+    "white_pass": {"food": 3500, "clothing": 3, "tools": 1, "medicine": 2, "horses": 5},
+    "chilkoot": {"food": 3500, "clothing": 3, "tools": 1, "medicine": 2},
+    "stikine": {"food": 3500, "clothing": 3, "tools": 1, "medicine": 2},
+    "ashcroft": {"food": 3500, "clothing": 3, "tools": 1, "medicine": 2, "horses": 4},
+    "mackenzie": {"food": 3500, "clothing": 3, "tools": 1, "medicine": 2},
+    "overland": {"food": 3000, "clothing": 3, "tools": 1, "medicine": 2, "horses": 5},
+}
+
+
+@dataclass
+class Result:
+    over: str
+    reached: str
+    day: str
+    score: int
+    deaths: int
+
+
+def play(route: str, seed: int, plan: str = "wages", packers: bool = True,
+         outfit: dict | None = None, max_steps: int = 5000) -> Game:
+    rng = random.Random(seed)
+    g = new_game(["Ada", "Ben", "Cora"])
+    engine.checkout(g, outfit or OUTFITS[route])
+    stops = ["winnipeg"] + ROUTE_PLANS[route]
+    for _ in range(max_steps):
+        if g.over:
+            return g
+        if g.pending:
+            answer = {"rapids": "portage", "mounties": "buy" if any(
+                c == "buy" for c, _ in _last_choices(g)) else "back", "frozen": "camp",
+                      "dawson": plan, "kitten": "yes"}[g.pending]
+            engine.choose(g, answer, rng)
+            continue
+        weak = any(p.health < 40 or p.sick for p in g.living)
+        acts = {a.key: a for a in engine.actions(g)}
+        if g.supplies["food"] < 7 * 3.2 * len(g.living) and "hunt" in acts and (
+                not world.water_open(g.day) or g.supplies["food"] < 50):
+            engine.do(g, "hunt", rng)
+            continue
+        if weak and "rest" in acts and rng.random() < 0.7:
+            engine.do(g, "rest", rng)
+            continue
+        if g.leg:
+            engine.travel_day(g, rng)
+            continue
+        # at a place
+        if g.place in ("skagway", "dyea"):
+            up = next(d.leg for d in engine.departures(g) if d.leg.mode == world.PASS)
+            short = engine.food_for_climb(g, up) + 100 - g.supplies["food"]
+            if short > 0:
+                engine.checkout(g, {"food": min(short + 100, int(g.money / engine.prices(g)["food"]))})
+        acts = {a.key: a for a in engine.actions(g)}
+        if packers and "packers" in acts and acts["packers"].ok:
+            engine.do(g, "packers", rng)
+            continue
+        if g.supplies["food"] < 300 * len(g.living) and "shop" in acts:
+            n = int(min(600 * len(g.living), g.money * 0.5 / engine.prices(g)["food"]))
+            if n > 0:
+                engine.checkout(g, {"food": n})
+        nxt = stops[stops.index(g.place) + 1]
+        dep = next((d for d in engine.departures(g) if d.leg.end == nxt), None)
+        if dep is None:
+            raise RuntimeError(f"no way from {g.place} to {nxt}")
+        if not dep.ok:
+            if "ice" in dep.why:
+                engine.do(g, "camp", rng)
+            elif "boat" in dep.why:
+                engine.do(g, "build" if "build" in acts and acts["build"].ok else "buy_boat", rng)
+            else:
+                raise RuntimeError(f"stuck at {g.place}: {dep.why}")
+            continue
+        engine.depart(g, nxt)
+    raise RuntimeError("game did not end")
+
+
+def _last_choices(g: Game) -> list[tuple[str, str]]:
+    short = world.FOOD_FOR_THE_MOUNTIES * len(g.living) - g.supplies["food"]
+    return [("buy", "")] if g.money >= short * engine.SUMMIT_FOOD_PRICE else []
+
+
+def summary(g: Game) -> Result:
+    return Result(g.over or "", g.visited[-1], g.day.isoformat(), engine.score(g)["total"],
+                  sum(1 for p in g.party if not p.alive))
+
+
+def main(argv: list[str]) -> None:
+    n = int(argv[0]) if argv else 200
+    for route in ROUTE_PLANS:
+        res = [summary(play(route, s)) for s in range(n)]
+        won = [r for r in res if r.over == "won"]
+        days = sorted(r.day for r in won)
+        print(f"{route:11} won {len(won):3}/{n}  deaths/game {sum(r.deaths for r in res) / n:.2f}  "
+              f"arrive {days[0] if days else '-'} .. {days[len(days) // 2] if days else '-'} "
+              f".. {days[-1] if days else '-'}  avg score {sum(r.score for r in res) // n}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
