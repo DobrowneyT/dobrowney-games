@@ -675,6 +675,7 @@ def finish(g: Game, plan: str, rng: random.Random) -> list[Message]:
         return [Message("No tools", "You need tools to mine. Choose something else.",
                         dawson_choices(g))]
     workers = [p for p in g.living if p.health >= 30] or g.living[:1]
+    # more (and healthier) hands get more done; a usual party of 3 in good health is 1
     strength = sum(p.health for p in workers) / (100 * world.PARTY_SIZE)
     if plan == "mine":
         r = rng.random()

@@ -88,7 +88,15 @@ PACKER_PRICE_PER_LB = 0.12      # hire packers to carry the outfit over a pass
 
 START_MONEY = 1200.0
 START_DATE = date(1897, 8, 2)
-PARTY_SIZE = 3
+PARTY_SIZE = 3                  # a usual party; the player chooses 2 to 5
+MIN_PARTY, MAX_PARTY = 2, 5
+# starting money: some for the things a party shares (tools, a tent), and each traveller
+# brings their savings. A party of 3 starts with START_MONEY.
+MONEY_SHARED, MONEY_EACH = 150.0, 350.0
+
+
+def start_money(party: int) -> float:
+    return MONEY_SHARED + MONEY_EACH * party
 
 
 # ---- places ---------------------------------------------------------------------

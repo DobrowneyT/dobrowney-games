@@ -71,3 +71,26 @@ def test_every_ending_plan(plan):
 def test_a_starving_outfit_loses():
     g = autoplay.play("overland", 1, outfit={"food": 200, "horses": 2})
     assert g.over == "lost"
+
+
+# ---- party size (2 to 5) ------------------------------------------------------------------
+@pytest.mark.parametrize("n", [2, 3, 4, 5])
+def test_each_traveller_brings_money(n):
+    from dobrowney.games.klondike import world
+    g = state.new_game([f"P{i}" for i in range(n)])
+    assert len(g.party) == n and g.money == world.start_money(n)
+    assert world.start_money(3) == world.START_MONEY          # the usual party is unchanged
+
+
+@pytest.mark.parametrize("n", [0, 1, 6])
+def test_parties_are_2_to_5(n):
+    with pytest.raises(ValueError):
+        state.new_game(["X"] * n)
+
+
+@pytest.mark.parametrize("route", list(autoplay.ROUTE_PLANS))
+@pytest.mark.parametrize("party", [2, 5])
+def test_small_and_big_parties_can_win_every_route(route, party):
+    g = autoplay.play(route, 3, party=party)
+    assert g.over == "won", g.diary[-1].text
+    assert len(g.party) == party

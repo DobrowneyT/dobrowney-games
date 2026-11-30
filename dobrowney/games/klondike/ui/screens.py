@@ -88,20 +88,48 @@ class TitleScreen(Screen):
 
 # ---- party names -------------------------------------------------------------------
 class NamesScreen(Screen):
+    """Who is going: 2 to 5 travellers (3 to start with)."""
+    FIELD_Y, STEP = 200, 58
+
     def music(self):
         return "title"
 
     def __init__(self, app):
         super().__init__(app)
-        self.fields = [w.TextField((W // 2 - 180, 230 + i * 70, 360, 44), v)
-                       for i, v in enumerate(["", "", ""])]
+        self.fields: list[w.TextField] = []
+        for _ in range(world.PARTY_SIZE):
+            self.add()
         self.fields[0].focus = True
 
+    def field_rect(self, i: int) -> pygame.Rect:
+        return pygame.Rect(W // 2 - 180, self.FIELD_Y + i * self.STEP, 360, 44)
+
+    def add(self):
+        if len(self.fields) < world.MAX_PARTY:
+            for f in self.fields:
+                f.focus = False
+            self.fields.append(w.TextField(self.field_rect(len(self.fields))))
+            self.fields[-1].focus = True
+            self.layout()
+
+    def remove(self):
+        if len(self.fields) > world.MIN_PARTY:
+            self.fields.pop()
+            if not any(f.focus for f in self.fields):
+                self.fields[-1].focus = True
+            self.layout()
+
     def layout(self):
+        n = len(self.fields)
+        y = self.FIELD_Y + world.MAX_PARTY * self.STEP + 6
         self.buttons = [
-            w.Button((W // 2 - 180, 470, 170, 50), "Back",
+            w.Button((W // 2 - 230, y, 225, 44), "Add a traveller",
+                     self.add if n < world.MAX_PARTY else None, size=18, key="add"),
+            w.Button((W // 2 + 5, y, 225, 44), "Remove the last",
+                     self.remove if n > world.MIN_PARTY else None, size=18, key="remove"),
+            w.Button((W // 2 - 180, y + 76, 170, 50), "Back",
                      lambda: self.app.set_screen(TitleScreen(self.app)), key="back"),
-            w.Button((W // 2 + 10, 470, 170, 50), "Start!", self.start, size=22, key="start"),
+            w.Button((W // 2 + 10, y + 76, 170, 50), "Start!", self.start, size=22, key="start"),
         ]
 
     def start(self):
@@ -129,9 +157,13 @@ class NamesScreen(Screen):
 
     def draw(self, surf):
         background(surf)
-        w.text(surf, "Who is going to the Klondike?", (W // 2, 120), 36, bold=True, center=True)
-        w.text(surf, "Type three names. The first one is you, the diary keeper.",
-               (W // 2, 175), 20, w.MUTED, center=True)
+        w.text(surf, "Who is going to the Klondike?", (W // 2, 70), 36, bold=True, center=True)
+        w.text(surf, f"Type the names of {world.MIN_PARTY} to {world.MAX_PARTY} travellers. "
+               "The first one is you, the diary keeper.", (W // 2, 128), 20, w.MUTED,
+               center=True)
+        n = len(self.fields)
+        w.text(surf, f"{n} travellers: you start with ${world.start_money(n):,.0f} "
+               "(everyone brings their savings).", (W // 2, 160), 17, w.GOOD, center=True)
         for i, f in enumerate(self.fields):
             w.text(surf, f"{i + 1}.", (f.rect.x - 34, f.rect.y + 8), 22)
             f.draw(surf)

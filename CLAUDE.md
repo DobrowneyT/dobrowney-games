@@ -103,7 +103,9 @@ diary pages, pop-ups; M mutes. Music by region (`sounds.music_for`): title, prai
 coast, passes, river, winter, Dawson, ending; public-domain recordings, fading between.
 Travellers can die (owner's choice, #15): a gentle graveside pop-up (`ui/grave.py`,
 drawn in code) with their name on a stone and the player's own words; graves are
-saved and marked on the map. `autoplay.py` plays every route; a careful robot
+saved and marked on the map.
+The party is 2 to 5 travellers (#16); starting money is $150 + $350 each
+(`world.start_money`), and the autoplayer (`autoplay.py 100 PARTY`) wins every route at every size. `autoplay.py` plays every route; a careful robot
 wins all of them with arrival dates close to history.
 
 Playtester feedback (first session): liked it; wants music, sound effects (train

@@ -46,11 +46,25 @@ class Result:
     deaths: int
 
 
+NAMES = ["Ada", "Ben", "Cora", "Dan", "Eve"]
+
+
+def outfit_for(route: str, party: int) -> dict:
+    """OUTFITS are for 3 travellers; food, clothes and horses grow with the party."""
+    out = dict(OUTFITS[route])
+    out["food"] = int(round(out["food"] * party / 3, -1))
+    out["clothing"] = party
+    out["medicine"] = max(1, round(out["medicine"] * party / 3))
+    if "horses" in out:
+        out["horses"] = max(1, round(out["horses"] * party / 3))
+    return out
+
+
 def play(route: str, seed: int, plan: str = "wages", packers: bool = True,
-         outfit: dict | None = None, max_steps: int = 5000) -> Game:
+         outfit: dict | None = None, max_steps: int = 5000, party: int = 3) -> Game:
     rng = random.Random(seed)
-    g = new_game(["Ada", "Ben", "Cora"])
-    engine.checkout(g, outfit or OUTFITS[route])
+    g = new_game(NAMES[:party])
+    engine.checkout(g, outfit or outfit_for(route, party))
     stops = ["winnipeg"] + ROUTE_PLANS[route]
     for _ in range(max_steps):
         if g.over:
@@ -114,9 +128,12 @@ def summary(g: Game) -> Result:
 
 
 def main(argv: list[str]) -> None:
+    """[games per route] [party size]"""
     n = int(argv[0]) if argv else 200
+    party = int(argv[1]) if len(argv) > 1 else 3
+    print(f"party of {party}")
     for route in ROUTE_PLANS:
-        res = [summary(play(route, s)) for s in range(n)]
+        res = [summary(play(route, s, party=party)) for s in range(n)]
         won = [r for r in res if r.over == "won"]
         days = sorted(r.day for r in won)
         print(f"{route:11} won {len(won):3}/{n}  deaths/game {sum(r.deaths for r in res) / n:.2f}  "

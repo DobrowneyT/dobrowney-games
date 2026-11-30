@@ -115,8 +115,11 @@ class Game:
 
 
 def new_game(names: list[str]) -> Game:
+    """A new journey for 2 to 5 travellers; the first is the diary keeper."""
+    if not world.MIN_PARTY <= len(names) <= world.MAX_PARTY:
+        raise ValueError(f"a party has {world.MIN_PARTY} to {world.MAX_PARTY} travellers")
     names = [n.strip() or f"Traveller {i + 1}" for i, n in enumerate(names)]
-    g = Game(party=[Person(n) for n in names])
+    g = Game(party=[Person(n) for n in names], money=world.start_money(len(names)))
     g.write(f"We are in Winnipeg. Gold has been found in the Klondike, and we are "
             f"going! Our party: {', '.join(names)}. We have ${g.money:,.0f}.")
     return g

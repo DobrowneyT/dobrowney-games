@@ -329,3 +329,28 @@ def test_saying_goodbye_without_words(app):
         else:
             click(app, app.popups[0].buttons[0].key)
     assert app.game.graves[0].words == "" and not app.game.party[2].alive
+
+
+# ---- party size -------------------------------------------------------------------------
+def test_choose_2_to_5_travellers(app):
+    click(app, "new")
+    s = app.screen
+    assert len(s.fields) == 3
+    click(app, "remove")
+    assert len(s.fields) == 2 and not next(b for b in s.buttons if b.key == "remove").enabled
+    for _ in range(3):
+        click(app, "add")
+    assert len(s.fields) == 5 and not next(b for b in s.buttons if b.key == "add").enabled
+    assert s.fields[-1].focus                       # type the new name straight away
+    for f, name in zip(s.fields, ["Ada", "Ben", "Cora", "Dan", "Eve"]):
+        f.value = name
+    click(app, "start")
+    g = app.game
+    assert [p.name for p in g.party] == ["Ada", "Ben", "Cora", "Dan", "Eve"]
+    from dobrowney.games.klondike import world
+    assert g.money == world.start_money(5)
+    click(app, "popup:0")
+    click(app, "leave")
+    app.draw()                                       # five travellers fit on the screen
+    keys = [b.key for b in app.screen.buttons]
+    assert "go:calgary" in keys and "diary" in keys
