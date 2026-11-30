@@ -49,8 +49,9 @@ dobrowney/core/             shared: widgets.py (colours, fonts, Button, TextFiel
                             (~/.local/share/dobrowney-games/settings.json, all games),
                             settings_screen.py (the Settings panel: volumes, mute, text
                             size, full screen; opened from the launch pad and Esc menus),
-                            hunting.py + hunt_scene.py (the hunting mini-game: rules, and
-                            the scene drawn in code; any trail game can use it)
+                            hunting.py + hunt_scene.py, fishing.py + fish_scene.py (the
+                            hunting and fishing mini-games: rules, and scenes drawn in code;
+                            any trail game can use them)
 dobrowney/launchpad/app.py  the picker; runs each game as its own process (music, "New!"
                             badges, remembers the last game: launchpad/state.json)
 dobrowney/launchpad/updates.py  offers new versions via kidgames' files in
@@ -114,7 +115,9 @@ prairie, coast, yukon, north, overland, or the whole journey) over two 1897 maps
 `tools/make_klondike_maps.py`.
 Hunting yourself (#6): "Hunt and fish" offers the mini-game (bullets: a store item, 20 per
 traveller to start; 100 lb carried back per healthy traveller; animals by habitat and
-season, `engine.hunt_habitat`) or the quick day of hunting. `ui/hunt.py` hosts it.
+season, `engine.hunt_habitat`) or the quick day of hunting. Fishing yourself (#7): cast, strike, reel with tension; fish
+by basin, lake/river and season (`engine.fish_setup`), ice fishing in winter.
+`ui/hunt.py` hosts both trips.
 People speak (#12): each person's own words (`people.py` `says`, shown and spoken on
 the Talk screen) and the quoted lines in pop-ups (`voices.LINES`), made with Piper
 (public-domain/CC0 voices only, `voices.ALLOWED`) by `tools/make_klondike_voices.py`;
@@ -166,7 +169,7 @@ Ask these when the owner is around; don't guess.
 
 ## Next tasks, in order
 
-See the issues (milestone order): simple animation → fishing → rapids → train interactions →
+See the issues (milestone order): simple animation → rapids → train interactions →
 cut-scenes → next game.
 Also ready, not yet placed in that order by the owner: #31 (create travellers),
 #35 (stake a claim), #38 (start in July 1897), #39 (more variety in daily results).
