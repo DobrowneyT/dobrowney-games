@@ -37,6 +37,11 @@ sudo kidgames publish dobrowney
 sudo kidgames update dobrowney     # newest version of every Dobrowney game
 ```
 
+Installed by kidgames, the launch pad also offers new versions itself: it asks kidgames
+to check (by leaving a file in `/var/lib/kidgames/requests/`), and when there is one it
+shows *New version: N changes. Update?* It never uses the network or runs anything as
+root; kidgames does the update and the launch pad restarts.
+
 Without kidgames: `sudo ./install.sh [--desktop USER]` installs to `/opt/dobrowney-games`.
 
 ## Develop

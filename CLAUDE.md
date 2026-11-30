@@ -48,6 +48,8 @@ dobrowney/core/             shared: widgets.py (colours, fonts, Button, TextFiel
                             audio.py (effects, loops, music, M = mute), settings.py
                             (~/.local/share/dobrowney-games/settings.json, all games)
 dobrowney/launchpad/app.py  the picker; runs each game as its own process
+dobrowney/launchpad/updates.py  offers new versions via kidgames' files in
+                            /var/lib/kidgames (DOBROWNEY_UPDATE_DIR in tests)
 dobrowney/games/klondike/   world, people, events, engine, state, autoplay (rules) + ui/
 assets/GAME/                icon.png, sounds/*.ogg, music/*.ogg; assets/launchpad/icon.png
 tools/                      developer scripts (not run by the games), e.g. building sounds
