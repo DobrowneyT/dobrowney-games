@@ -1,5 +1,6 @@
 """Drive the real screens with synthetic clicks (no window: SDL's dummy driver)."""
 import os
+from datetime import date
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
@@ -7,7 +8,7 @@ os.environ["SDL_AUDIODRIVER"] = "dummy"
 import pygame  # noqa: E402
 import pytest  # noqa: E402
 
-from dobrowney.games.klondike import autoplay, state  # noqa: E402
+from dobrowney.games.klondike import autoplay, engine, state  # noqa: E402
 from dobrowney.games.klondike.ui import screens  # noqa: E402
 from dobrowney.games.klondike.ui.app import App  # noqa: E402
 from dobrowney.games.klondike.ui.cutscene import CutsceneScreen  # noqa: E402
@@ -467,6 +468,99 @@ def test_dawson_choices_come_after_its_cut_scene(app):
     app.screen.finish()
     assert isinstance(app.screen, screens.JourneyScreen)
     assert app.popups and app.popups[-1].title == "Dawson City!"
+
+
+def to_the_creeks(app):
+    from dobrowney.games.klondike.ui.goldfields import GoldfieldsScreen
+    start(app)
+    g = app.game
+    g.place, g.leg, g.visited = "dawson", None, ["winnipeg", "dawson"]
+    g.supplies.update(tools=1, food=3000)
+    g.day = date(1898, 7, 1)
+    g.pending = "dawson"
+    g.scenes = ["dawson"]                               # (its cut-scene was seen)
+    app.set_screen(screens.JourneyScreen(app))
+    app.show([engine_message("Dawson City!", engine.dawson_choices(g))])
+    click(app, "popup:0")                                # "Work a gold claim"
+    assert isinstance(app.screen, GoldfieldsScreen) and g.mine
+    click(app, "popup:0")                                # the creeks: OK
+    return app.screen
+
+
+def engine_message(title, choices):
+    return engine.Message(title, "How will you strike it rich?", choices)
+
+
+def click_claim(app, cid):
+    from dobrowney.games.klondike import goldfields as gf
+    c = gf.CLAIMS[cid]
+    pos = app.screen.map.at(c.x, c.y)
+    app.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=pos))
+    assert app.screen.selected == cid
+
+
+def test_prospect_stake_and_work_a_claim_by_clicking(app):
+    from dobrowney.games.klondike import goldfields as gf
+    from dobrowney.games.klondike.ui.goldfields import GoldfieldsScreen, PanScreen
+    s = to_the_creeks(app)
+    g = app.game
+    click_claim(app, "bonanza:3")                        # taken: no test holes, no staking
+    assert not s.button("quick").enabled and not s.button("stake").enabled
+    click_claim(app, "bonanza:8:L")                      # a bench: open
+    click(app, "quick")
+    assert len(gf.tests(g, "bonanza:8:L")) == 1
+    assert app.popups[0].title == "Test hole"
+    click(app, "popup:0")
+    click_claim(app, "bonanza:20")
+    click(app, "pan")                                    # pan it yourself
+    assert isinstance(app.screen, PanScreen)
+    app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RIGHT, unicode=""))
+    for _ in range(40 * 30):
+        app.screen.scene.step(1 / 30)
+        if app.screen.scene.pan.done:
+            break
+    app.screen.layout()
+    app.draw()
+    click(app, "pan:done")
+    assert isinstance(app.screen, GoldfieldsScreen) and gf.tests(g, "bonanza:20")
+    click(app, "stake")
+    while app.popups:
+        click(app, "popup:0")
+    assert gf.staked_by(g, "bonanza:20") == "Ada"
+    click(app, "start")
+    while app.popups:
+        click(app, "popup:0")
+    assert gf.season_on(g)
+    click(app, "helpers")
+    assert g.mine["helpers"] == 1
+    click(app, "helpers")
+    click(app, "helpers")
+    click(app, "helpers")
+    assert g.mine["helpers"] == 0
+    plan = ["sluice"] + ["dig"] * 6 + ["wash"] + ["dig"] * 3 + ["wash"] * 4
+    for act in plan:
+        if isinstance(app.screen, screens.EndScreen):
+            break
+        while app.popups:
+            click(app, choice_for(app))
+        if isinstance(app.screen, screens.EndScreen):
+            break
+        b = app.screen.button(act)
+        click(app, act if b.enabled else "dig" if app.screen.button("dig").enabled else "rest")
+    while app.popups:
+        click(app, "popup:0")
+    assert isinstance(app.screen, screens.EndScreen) and g.over == "won"
+    assert "ounces" in g.ending
+
+
+def test_the_creeks_after_continuing_a_saved_game(app, tmp_path):
+    from dobrowney.games.klondike.ui.goldfields import GoldfieldsScreen
+    to_the_creeks(app)
+    app.save()
+    app.to_title()
+    click(app, "continue")
+    assert isinstance(app.screen, GoldfieldsScreen)
+    app.draw()
 
 
 # ---- hunting yourself ---------------------------------------------------------------------

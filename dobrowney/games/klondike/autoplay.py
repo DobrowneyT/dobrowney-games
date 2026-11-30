@@ -9,7 +9,7 @@ import random
 import sys
 from dataclasses import dataclass
 
-from . import engine, world
+from . import engine, goldfields, state, world
 from .state import Game, new_game
 
 ROUTE_PLANS = {
@@ -61,7 +61,8 @@ def outfit_for(route: str, party: int) -> dict:
 
 
 def play(route: str, seed: int, plan: str = "wages", packers: bool = True,
-         outfit: dict | None = None, max_steps: int = 5000, party: int = 3) -> Game:
+         outfit: dict | None = None, max_steps: int = 5000, party: int = 3,
+         prospect: int = 12) -> Game:
     rng = random.Random(seed)
     g = new_game(NAMES[:party])
     engine.checkout(g, outfit or outfit_for(route, party))
@@ -72,8 +73,11 @@ def play(route: str, seed: int, plan: str = "wages", packers: bool = True,
         if g.pending:
             answer = {"rapids": "portage", "mounties": "buy" if any(
                 c == "buy" for c, _ in _last_choices(g)) else "back", "frozen": "camp",
-                      "dawson": plan, "kitten": "yes"}[g.pending]
+                      "dawson": plan, "kitten": "yes", "claim_offer": "keep"}[g.pending]
             engine.choose(g, answer, rng)
+            continue
+        if goldfields.active(g):
+            mine_step(g, rng, tests=prospect)
             continue
         weak = any(p.health < 40 or p.sick for p in g.living)
         acts = {a.key: a for a in engine.actions(g)}
@@ -115,6 +119,53 @@ def play(route: str, seed: int, plan: str = "wages", packers: bool = True,
             continue
         engine.depart(g, nxt)
     raise RuntimeError("game did not end")
+
+
+def mine_step(g: Game, rng: random.Random, tests: int = 12) -> None:
+    """The careful miner: test `tests` claims (benches first: the newcomers' secret),
+    stake the best one each, work the best; build a sluice, dig, wash when the dump is big."""
+    gf = goldfields
+    m = g.mine
+    if not gf.season_on(g):
+        tried = list(m["tests"])
+        if g.supplies["food"] < 3 * len(g.living) * state.FOOD_PER_DAY[g.rations] * 7 \
+                and not gf.can_food_trip(g):
+            engine.mine_do(g, "food", None, rng)
+            return
+        if any(p.health < 35 for p in g.living) and len(tried) >= 3:
+            tests = len(tried)                       # weak: get on with it
+        if len(tried) < max(tests, 1):
+            order = sorted(gf.open_claims(), key=lambda c: (not gf.CLAIMS[c].bench, rng.random()))
+            cid = next(c for c in order if c not in tried)
+            sample, _ = engine.mine_test(g, cid, rng)
+            gf.record(g, cid, sample)
+            return
+        best = sorted(tried, key=lambda c: -gf.best_known(g, c))
+        for cid in best[:len(g.living)]:
+            if not gf.staked_by(g, cid) and not gf.can_stake(g, cid):
+                engine.mine_do(g, "stake", cid, rng)
+                return
+        mine = next((c for c in best if gf.staked_by(g, c)), None)
+        engine.mine_do(g, "start" if mine else "wages", mine, rng)
+        return
+    known = gf.best_known(g, m["working"]) or 0
+    m["helpers"] = min(gf.MAX_HELPERS, int(g.money // 600)) if known >= 20 else 0
+    weekly = gf.workers(g) * state.FOOD_PER_DAY[g.rations] * 7
+    left = gf.SEASON_WEEKS - m["week"] + 1
+    can = lambda a: not gf.can_do(g, a)       # noqa: E731
+    if g.supplies["food"] < 2 * weekly and can("town"):
+        act = "town"
+    elif any(p.health < 50 for p in g.living):
+        act = "rest"
+    elif can("sluice") and world.water_open(g.day):
+        act = "sluice"
+    elif can("wash") and (m["dump"] >= gf.workers(g) * gf.WASH_YARDS * 0.8 or left <= 1):
+        act = "wash"
+    elif not m["sluice"] and can("sluice") and left <= 2:
+        act = "sluice"
+    else:
+        act = "dig"
+    engine.mine_do(g, act, None, rng)
 
 
 def _last_choices(g: Game) -> list[tuple[str, str]]:

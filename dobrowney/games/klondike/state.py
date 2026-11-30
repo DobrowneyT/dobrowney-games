@@ -65,6 +65,7 @@ class Game:
     graves: list[Grave] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)        # easter eggs etc.
     scenes: list[str] = field(default_factory=list)       # cut-scenes already shown
+    mine: dict = field(default_factory=dict)              # the gold claim (goldfields.py)
     gold: float = 0.0                                     # dollars' worth
     pending: str | None = None     # a decision the player must make first
     weather: str = ""              # today's: "clear", "rain", "snow" (for the travel scene)

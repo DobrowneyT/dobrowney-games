@@ -52,7 +52,8 @@ dobrowney/core/             shared: widgets.py (colours, fonts, Button, TextFiel
                             hunting.py + hunt_scene.py, fishing.py + fish_scene.py (the
                             hunting and fishing mini-games: rules, and scenes drawn in code;
                             any trail game can use them), scenery.py (layers that
-                            scroll for ever, rain/snow, day and night)
+                            scroll for ever, rain/snow, day and night), panning.py +
+                            pan_scene.py (panning for gold: swirl the pan with the mouse)
 dobrowney/launchpad/app.py  the picker; runs each game as its own process (music, "New!"
                             badges, remembers the last game: launchpad/state.json)
 dobrowney/launchpad/updates.py  offers new versions via kidgames' files in
@@ -131,6 +132,14 @@ screen); `portraits.py`, `ui/pictures.py`, built by `tools/make_klondike_portrai
 Variety (#39): each day's distance (±25% on foot and by boat), health (±2), meat per
 animal, boat building (8-12 days), portages, store prices (±10%, not Winnipeg) and Dawson
 wages vary; departures show "4 to 6 days"; all from the seeded rng.
+Gold claim (#35): "Work a gold claim" in Dawson opens the creeks (`goldfields.py` rules,
+`ui/goldfields.py`): a map of Bonanza, Eldorado, Bear, Hunker, Sulphur and Dominion cut
+into numbered claims (the bottoms staked, real first owners on Discovery; open: far up
+the creeks and the benches). Hidden pay streaks (seeded per game, `Game.mine["seed"]`);
+test holes panned yourself (`core/pan_scene.py`) or a quick test; stake one claim each
+($15); a 12-week season (dig, sluice box, wash, town, rest, helpers; floods, nuggets,
+offers to buy). Balance: `autoplay.mine_step`; a careful miner beats wages, a careless one
+doesn't (`tests/klondike/test_goldfields.py`).
 Travel scenes (#5): while travelling, a moving picture takes the map's place
 (`ui/travelscene.py`, drawn in code): the train, the steamer, the sternwheeler, rowing,
 walking with packs, horses and the dog, climbing the pass, and a cabin with smoke while
@@ -173,7 +182,7 @@ Ask these when the owner is around; don't guess.
 - **#9 things to do on the train**: which of the listed ideas (talk to passengers, prairie
   town stop, conductor, window weather, card/guessing game, map seller, con man), and how
   many stops?
-- **#13 Dawson ending** (umbrella): the claim (#35) is ready; **#36 wages** and **#37 business**
+- **#13 Dawson ending** (umbrella): the claim (#35) is done; **#36 wages** and **#37 business**
   need the owner to pick the jobs / businesses and whether each gets its own mini-game.
 - **#40 downloads/executables**: which systems, one download or one per game, when to
   publish, unsigned apps OK?
@@ -188,4 +197,4 @@ Ask these when the owner is around; don't guess.
 See the issues (milestone order): rapids → train interactions →
 next game.
 Also ready, not yet placed in that order by the owner: #31 (create travellers),
-#35 (stake a claim), #38 (start in July 1897).
+#38 (start in July 1897).

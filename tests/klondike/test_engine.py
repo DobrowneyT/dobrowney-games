@@ -314,8 +314,8 @@ def test_selling_food_in_the_hungry_winter():
 def test_mining_needs_tools():
     g, msgs = dawson("mine")
     assert g.pending == "dawson" and not g.over
-    g, _ = dawson("mine", tools=1)
-    assert g.over == "won"
+    g, msgs = dawson("mine", tools=1)
+    assert not g.over and g.mine and msgs[0].title == "The gold creeks"   # to the creeks
 
 
 def test_score_rewards_hard_routes():

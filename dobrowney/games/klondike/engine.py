@@ -13,7 +13,7 @@ from datetime import timedelta
 
 from dobrowney.core import fishing, hunting
 
-from . import events, portraits, voices, world
+from . import events, goldfields, portraits, voices, world
 from .people import PEOPLE, people_at
 from .state import FOOD_PER_DAY, Game, Grave
 
@@ -415,9 +415,11 @@ def check_over(g: Game) -> None:
         return
     if not g.living:
         g.over = "lost"
-        g.ending = "Everyone in the party has died. The trail to the Klondike was too hard."
+        g.ending = ("Everyone in the party has died. Life on the gold creeks was too hard."
+                    if g.mine else
+                    "Everyone in the party has died. The trail to the Klondike was too hard.")
         g.write(g.ending)
-    elif g.day > world.latest_date():
+    elif g.day > world.latest_date() and not g.mine:      # (in Dawson already: no hurry)
         g.over = "lost"
         g.ending = ("Another winter is coming, and we still haven't reached Dawson. The "
                     "gold rush is over: we'll go home with our stories instead.")
@@ -793,6 +795,8 @@ def choose(g: Game, choice: str, rng: random.Random) -> list[Message]:
         return winter_camp(g, rng)
     if kind == "dawson":
         return finish(g, choice, rng)
+    if kind == "claim_offer":
+        return mine_messages(g, goldfields.answer_offer(g, choice, rng))
     if kind in events.CHOICES:
         return [Message(*events.CHOICES[kind](g, choice, rng))]
     raise Refused("Unknown choice.")
@@ -883,22 +887,14 @@ def finish(g: Game, plan: str, rng: random.Random) -> list[Message]:
         g.pending = "dawson"
         return [Message("No tools", "You need tools to mine. Choose something else.",
                         dawson_choices(g))]
+    if plan == "mine":
+        goldfields.start(g, rng)
+        g.write("We walked out to the gold creeks to look for a claim of our own.")
+        return [Message("The gold creeks", MINE_INTRO)]
     workers = [p for p in g.living if p.health >= 30] or g.living[:1]
     # more (and healthier) hands get more done; a usual party of 3 in good health is 1
     strength = sum(p.health for p in workers) / (100 * world.PARTY_SIZE)
-    if plan == "mine":
-        r = rng.random()
-        if r < 0.10:
-            base, words = rng.randint(8000, 20000), "a rich pocket of gold! Nuggets as big as beans!"
-        elif r < 0.40:
-            base, words = rng.randint(1500, 5000), "good gold, pan after pan."
-        elif r < 0.80:
-            base, words = rng.randint(200, 900), "a little gold dust, but not much."
-        else:
-            base, words = 0, "nothing at all. The claim was empty."
-        g.gold = round(base * max(strength, 0.2), 2)
-        text = f"You dug all summer and found {words} Your gold is worth ${g.gold:,.0f}."
-    elif plan == "wages":
+    if plan == "wages":
         wage = WAGE_PER_DAY * rng.uniform(0.8, 1.2)          # some claims paid better
         earned = round(wage * DAWSON_SEASON_DAYS * len(workers))
         g.money += earned
@@ -921,6 +917,54 @@ def finish(g: Game, plan: str, rng: random.Random) -> list[Message]:
     if g.flag("kitten"):
         g.write("Someone offered us an ounce of gold for our kitten. No way!")
     return [Message("Your summer in the Klondike", g.ending)]
+
+
+MINE_INTRO = ("Here are the gold creeks. The claims along the bottoms of the creeks were "
+              "staked long ago, but claims far up the creeks and the benches on the "
+              "hillsides are still open. Dig test holes to find good ground, stake a "
+              f"claim (one each, ${goldfields.STAKE_FEE}), then work it for "
+              f"{goldfields.SEASON_WEEKS} weeks.")
+
+
+def mine_messages(g: Game, reports: list) -> list[Message]:
+    """The gold claim's news as pop-ups (and a grave for anyone who died)."""
+    out = []
+    for r in reports:
+        if r.text:
+            out.append(Message(r.title, r.text, r.choices or []))
+        out += [bury(g, name) for name in r.died or []]
+    check_over(g)
+    return out
+
+
+def mine_test(g: Game, cid: str, rng: random.Random) -> tuple[int, list[Message]]:
+    try:
+        sample, died = goldfields.dig_test(g, cid, rng)
+    except goldfields.Refused as err:
+        raise Refused(str(err))
+    return sample, mine_messages(g, [goldfields.Report("", "", died=died)] if died else [])
+
+
+def mine_do(g: Game, what: str, cid: str | None, rng: random.Random) -> list[Message]:
+    """'stake' or 'start' a claim, or a week's work ('dig', 'sluice', 'wash', ...)."""
+    try:
+        if what == "stake":
+            reports = [goldfields.stake(g, cid, rng)]
+        elif what == "start":
+            reports = [goldfields.start_season(g, cid)]
+        elif what == "food":
+            reports = [goldfields.food_trip(g, rng)]
+        elif what == "wages":                    # give up on a claim: work for wages
+            if goldfields.season_on(g):
+                raise Refused("You're working your own claim now.")
+            g.mine = {}
+            g.write("We gave up looking for a claim of our own.")
+            return finish(g, "wages", rng)
+        else:
+            reports = goldfields.week(g, what, rng)
+    except goldfields.Refused as err:
+        raise Refused(str(err))
+    return mine_messages(g, reports)
 
 
 def score(g: Game) -> dict:

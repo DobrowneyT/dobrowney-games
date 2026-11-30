@@ -6,10 +6,11 @@ from pathlib import Path
 
 import pygame
 
-from .. import cutscenes, engine, sounds, state
+from .. import cutscenes, engine, goldfields, sounds, state
 from ..engine import Message
 from . import pictures, screens
 from .cutscene import CutsceneScreen
+from .goldfields import GoldfieldsScreen
 from .grave import GravePopup
 from dobrowney.core import audio
 from dobrowney.core import settings_screen
@@ -135,6 +136,8 @@ class App:
             self.set_screen(CutsceneScreen(self, scene, lambda: self.after_scene(msgs)))
             return
         self.show(msgs, pop=not played)
+        if goldfields.active(self.game) and isinstance(self.screen, screens.JourneyScreen):
+            self.set_screen(GoldfieldsScreen(self))      # "Work a gold claim": to the creeks
         self.screen.layout()
         self.check_over()
 
@@ -161,7 +164,8 @@ class App:
     def continue_game(self) -> None:
         self.game = self.saved_game()
         if self.game:
-            self.set_screen(screens.JourneyScreen(self))
+            self.set_screen(GoldfieldsScreen(self) if goldfields.active(self.game)
+                            else screens.JourneyScreen(self))
             if self.game.pending:
                 self.popup("Welcome back", "You have a decision to make.")
                 self.resume_pending()
@@ -175,7 +179,9 @@ class App:
                                 ("home", "Give up and go home")],
                    "frozen": [("camp", "Build a cabin")],
                    "dawson": engine.dawson_choices(g),
-                   "kitten": [("yes", "Buy a kitten ($5)"), ("no", "No, thank you")]}
+                   "kitten": [("yes", "Buy a kitten ($5)"), ("no", "No, thank you")],
+                   "claim_offer": [("keep", "Keep the claim"),
+                                   ("sell", f"Sell it for ${(g.mine or {}).get('offer', 0):,}")]}
         if g.pending == "rapids" and g.place != "miles_canyon":
             choices["rapids"] = choices["rapids"][1:]
         self.show([Message("Decide", "What will you do?", choices.get(g.pending, []))])
