@@ -155,9 +155,8 @@ Ask these when the owner is around; don't guess.
   public repo would break the privacy rule, so recordings would have to stay out of the
   repo (installed separately on the laptop). Each Piper voice model has its own licence:
   list the chosen voices and licences for approval before generating.
-- **#13 playable Dawson summer**: how long (minutes of play), which activities first
-  (claim, business, gold panning), and what ends it? Write `docs/klondike-dawson.md` as a
-  short design for the owner to approve, then mark it ready.
+- **#13 Dawson ending** (umbrella): the claim (#35) is ready; **#36 wages** and **#37 business**
+  need the owner to pick the jobs / businesses and whether each gets its own mini-game.
 - **#18–#24 new games**: each needs a one-page design (`docs/<id>-design.md`: goal,
   what the kid learns, main screens, the first playable slice) agreed with the owner before
   code. Ask which game comes next.
