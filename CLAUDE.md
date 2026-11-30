@@ -97,7 +97,7 @@ kidgames test klondike             # try it as the admin
 Playable start to finish: six routes from Winnipeg to Dawson (Skagway/White Pass,
 Dyea/Chilkoot, Stikine, Ashcroft Trail, Edmonton overland, Mackenzie), seasons and ice,
 relaying loads, the Mounties' year of food (summit trader), rapids choice, winter
-cabins, hunting/resting on the trail, 33 people with stories (7 real, kept to the
+cabins, hunting/resting on the trail, 32 people with stories (6 real, kept to the
 historical record), diary with the player's own lines + text export, Easter eggs (Soapy
 Smith's fake telegraph, the cat raft, a stray dog, northern lights), Dawson endings
 (mine / wages / business) and score. Sounds (`sounds.py` picks them, `core/audio.py`
@@ -143,18 +143,9 @@ Topic labels: `game:klondike`, `launchpad`, `core`, `mini-game`, `new-game`, `fe
 
 Ask these when the owner is around; don't guess.
 
-- **#4 portraits**: how should the 26 invented people get pictures? Options: public-domain
-  photos of unnamed 1897–98 stampeders (Library of Congress has many) matched to
-  characters; pixel art drawn by the agent in code; or AI-generated images the owner makes
-  (only if that tool's terms allow public CC0-style use). Real people: public-domain photos.
-  Party portraits: pick from a set when naming the party?
 - **#9 things to do on the train**: which of the listed ideas (talk to passengers, prairie
   town stop, conductor, window weather, card/guessing game, map seller, con man), and how
   many stops?
-- **#12 spoken dialogue**: Piper only, or family recordings too? Family voices in this
-  public repo would break the privacy rule, so recordings would have to stay out of the
-  repo (installed separately on the laptop). Each Piper voice model has its own licence:
-  list the chosen voices and licences for approval before generating.
 - **#13 Dawson ending** (umbrella): the claim (#35) is ready; **#36 wages** and **#37 business**
   need the owner to pick the jobs / businesses and whether each gets its own mini-game.
 - **#18–#24 new games**: each needs a one-page design (`docs/<id>-design.md`: goal,
@@ -166,3 +157,5 @@ Ask these when the owner is around; don't guess.
 See the issues (milestone order): portraits
 and simple animation → fishing → rapids → train interactions →
 cut-scenes → voices → next game.
+Also ready, not yet placed in that order by the owner: #31 (create travellers),
+#35 (stake a claim), #38 (start in July 1897), #39 (more variety in daily results).
