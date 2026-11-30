@@ -73,6 +73,29 @@ there says which part of each recording is used).
 | `dawson.ogg` | Dawson City | *Peacherine Rag*, Scott Joplin (1901) | [Scott Joplin - Peacherine Rag (1901)](https://commons.wikimedia.org/wiki/File:Scott_Joplin_-_Peacherine_Rag_(1901).ogg) | Gnissah (piano) | Public domain |
 | `ending.ogg` | the end of the game | *Goin' Home* (the Largo of the *New World Symphony*), Antonín Dvořák (1893) | [Goin' Home - Concert Band](https://commons.wikimedia.org/wiki/File:Goin%27_Home_-_Concert_Band_-_United_States_Air_Force_Band.mp3) | Concert Band of the United States Air Force | Public domain (US government work) |
 
+### Klondike Bound voices (`assets/klondike/voices/`)
+
+The people's words (`people.py`, `says`) and a few lines in pop-ups are spoken. The clips
+are made by `tools/make_klondike_voices.py` with [Piper](https://github.com/OHF-Voice/piper1-gpl)
+text-to-speech (GPL; a tool used to make the clips, not part of the games), each voice a
+little slower or faster, higher or lower (`voices.py`). Only voices whose recordings are
+public domain or CC0 are used:
+
+| Voice | Sounds like | Recordings | Licence |
+| --- | --- | --- | --- |
+| `en_GB-cori-high` | British woman | LibriVox | Public domain |
+| `en_US-kristin-medium` | American woman | LibriVox | Public domain |
+| `en_US-ljspeech-medium` | American woman | LJ Speech dataset | Public domain |
+| `en_US-kathleen-medium` | American woman | OHF-Voice voice datasets | CC0 |
+| `en_US-john-medium` | American man | LibriVox | Public domain |
+| `en_US-norman-medium` | American man | LibriVox | Public domain |
+| `en_US-bryce-medium` | American man | (see its model card) | Public domain |
+| `en_US-joe-medium` | American man | OHF-Voice voice datasets | CC0 |
+| `en_US-mike-medium` | American man | OHF-Voice voice datasets | CC0 |
+
+Each voice's model card: `https://huggingface.co/rhasspy/piper-voices` (checked 2026-11-29).
+The clips themselves are released under the same terms as the games.
+
 ### Launch pad music (`assets/launchpad/music/`)
 
 | File | Music | Recording (Wikimedia Commons) | By | Licence |

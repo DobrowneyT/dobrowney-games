@@ -432,3 +432,37 @@ def test_the_esc_menu_pauses_the_hunt(app):
     app.screen.ticks -= 5000                             # 5 seconds pass with the menu open
     app.frame([])
     assert app.screen.scene.hunt.time_left == left
+
+
+# ---- voices --------------------------------------------------------------------------------
+def test_people_speak_and_stop_when_you_leave(app):
+    from dobrowney.games.klondike import voices
+    start(app)
+    click(app, "leave")
+    click(app, "talk")
+    click(app, "talk:clerk")
+    assert app.audio.spoken[-1] == voices.person_clip("clerk") and app.audio.speaking
+    click(app, "done")
+    assert not app.audio.speaking
+
+
+def test_a_popup_speaks_its_line_while_shown(app):
+    from dobrowney.games.klondike import voices
+    from dobrowney.games.klondike.engine import Message
+    start(app)
+    click(app, "leave")
+    app.show([Message("The Mounties", "...", voice=voices.line("mounties_ok"))])
+    app.draw()
+    assert app.audio.spoken[-1] == voices.line("mounties_ok") and app.audio.speaking
+    click(app, "popup:0")
+    assert not app.audio.speaking
+
+
+def test_voices_volume_in_settings(app):
+    start(app)
+    click(app, "leave")
+    app.menu()
+    click(app, "popup:1")
+    before = app.audio.voice_volume
+    click(app, "voices-")
+    assert app.audio.voice_volume < before

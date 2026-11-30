@@ -18,8 +18,10 @@ W, H = screens.W, screens.H
 
 
 class Popup:
-    def __init__(self, title: str, body: str, buttons: list[tuple[str, callable]]):
+    def __init__(self, title: str, body: str, buttons: list[tuple[str, callable]],
+                 voice: str = ""):
         self.title, self.body = title, body
+        self.voice = voice          # a clip of the quoted words, played while it's shown
         self.buttons: list[w.Button] = []
         f = w.font(20)
         lines = w.wrap(body, f, 560)
@@ -58,6 +60,7 @@ class App:
         self.game: state.Game | None = None
         self.popups: list[Popup] = []
         self.map_whole = False          # the journey map: whole journey or a close-up
+        self._voiced = None             # the pop-up whose words are being spoken
         self.running = True
         self.screen: screens.Screen = screens.TitleScreen(self)
         self.screen.layout()
@@ -67,6 +70,7 @@ class App:
     def set_screen(self, s: screens.Screen) -> None:
         self.screen = s
         self.audio.loop(None)
+        self.audio.hush()
         s.layout()
 
     def push(self, p: Popup, pop: bool = True) -> None:
@@ -88,9 +92,11 @@ class App:
                 self.push(GravePopup(self, m, screen=(W, H)), pop=False)
             elif m.choices:
                 self.push(Popup(m.title, m.text, [
-                    (label, lambda k=key: self.choose(k)) for key, label in m.choices]), pop)
+                    (label, lambda k=key: self.choose(k)) for key, label in m.choices],
+                    voice=m.voice), pop)
             else:
-                self.popup(m.title, m.text, pop=pop)
+                self.push(Popup(m.title, m.text, [("OK", self.close_popup)], voice=m.voice),
+                          pop)
 
     def choose(self, key: str) -> None:
         self.popups.pop(0)
@@ -224,7 +230,19 @@ class App:
         self.audio.update()
         self.draw()
 
+    def sync_voice(self) -> None:
+        """Speak the front pop-up's words when it appears; stop when it goes."""
+        front = self.popups[0] if self.popups else None
+        if front is self._voiced:
+            return
+        if self._voiced is not None:
+            self.audio.hush()
+        self._voiced = front if front is not None and getattr(front, "voice", "") else None
+        if self._voiced:
+            self.audio.say(front.voice)
+
     def draw(self) -> None:
+        self.sync_voice()
         self.screen.draw(self.surf)
         mouse = pygame.mouse.get_pos()
         for b in self.screen.buttons:

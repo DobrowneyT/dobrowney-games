@@ -6,6 +6,8 @@
                                   #   another name cross-fades, loop(None) fades it out
     audio.music("trail")          # assets/klondike/music/trail.ogg, looped, faded in;
                                   #   another name fades this one out first
+    audio.say("clerk-1a2b3c")     # assets/klondike/voices/clerk-1a2b3c.ogg: someone
+                                  #   speaking (one voice at a time; the music dips)
     audio.update()                # once a frame: starts the next music after a fade
     audio.handle_key(event)       # M turns all sound off and on again
 
@@ -29,8 +31,10 @@ log = logging.getLogger(__name__)
 FADE_MS = 800           # loops
 MUSIC_FADE_MS = 2000    # music, between parts of a game
 MUTE_KEY = pygame.K_m
-DEFAULTS = {"music_volume": 0.5, "effects_volume": 0.8, "muted": False}
+DEFAULTS = {"music_volume": 0.5, "effects_volume": 0.8, "voice_volume": 0.9, "muted": False}
 LOOP_CHANNELS = (0, 1)      # reserved for loops; two, so one can fade out as the next fades in
+VOICE_CHANNEL = 2           # reserved for voices, so effects never cut anyone off
+DUCK = 0.35                 # the music's share of its volume while someone speaks
 
 
 def pre_init() -> None:
@@ -54,10 +58,13 @@ class Audio:
         saved = {**DEFAULTS, **settings.load(settings_path)}
         self.music_volume = _volume(saved["music_volume"], DEFAULTS["music_volume"])
         self.effects_volume = _volume(saved["effects_volume"], DEFAULTS["effects_volume"])
+        self.voice_volume = _volume(saved["voice_volume"], DEFAULTS["voice_volume"])
         self.muted = saved["muted"] is True
         self.fade_ms = FADE_MS
         self.music_fade_ms = MUSIC_FADE_MS
         self.played: deque[str] = deque(maxlen=200)    # every effect asked for (for tests)
+        self.spoken: deque[str] = deque(maxlen=200)    # every voice asked for (for tests)
+        self._speaking = False
         self._sounds: dict[str, pygame.mixer.Sound | None] = {}
         self._loop: str | None = None
         self._loop_channel: int | None = None
@@ -73,7 +80,7 @@ class Audio:
             if not pygame.mixer.get_init():
                 pygame.mixer.init(44100, -16, 2, 1024)
             pygame.mixer.set_num_channels(16)
-            pygame.mixer.set_reserved(len(LOOP_CHANNELS))
+            pygame.mixer.set_reserved(len(LOOP_CHANNELS) + 1)
             return True
         except pygame.error as err:
             log.info("no sound: %s", err)
@@ -99,6 +106,38 @@ class Audio:
         ch = s.play() if s else None
         if ch:
             ch.set_volume(self.effects_volume * volume)
+
+    # ---- voices -------------------------------------------------------------------------
+    @property
+    def speaking(self) -> bool:
+        return self.available and pygame.mixer.Channel(VOICE_CHANNEL).get_busy()
+
+    def say(self, name: str) -> None:
+        """Play voices/NAME.ogg (stopping anyone already speaking); the music dips."""
+        self.spoken.append(name)
+        if not self.available or self.muted:
+            return
+        path = self.root / "voices" / f"{name}.ogg"
+        try:
+            sound = pygame.mixer.Sound(str(path))       # not kept: voices are long
+        except (pygame.error, FileNotFoundError) as err:
+            if name not in self._sounds:
+                log.warning("can't load voice %s: %s", path, err)
+                self._sounds[name] = None
+            return
+        ch = pygame.mixer.Channel(VOICE_CHANNEL)
+        ch.stop()
+        ch.set_volume(self.voice_volume)
+        ch.play(sound)
+        self._speaking = True
+        self._apply_volumes()
+
+    def hush(self) -> None:
+        """Stop anyone speaking (e.g. when their pop-up closes)."""
+        if self.available:
+            pygame.mixer.Channel(VOICE_CHANNEL).stop()
+        self._speaking = False
+        self._apply_volumes()
 
     # ---- loops (footsteps, wind, a train chugging) -------------------------------
     @property
@@ -150,7 +189,12 @@ class Audio:
 
     def update(self) -> None:
         """Call once a frame."""
-        if not self.available or pygame.mixer.music.get_busy():
+        if not self.available:
+            return
+        if self._speaking and not self.speaking:        # done talking: music back up
+            self._speaking = False
+            self._apply_volumes()
+        if pygame.mixer.music.get_busy():
             return
         self._music_now = None
         if self._music and self._music != self._music_failed:
@@ -179,6 +223,11 @@ class Audio:
         self._apply_volumes()
         self._save()
 
+    def set_voice_volume(self, v: float) -> None:
+        self.voice_volume = _volume(v, self.voice_volume)
+        self._apply_volumes()
+        self._save()
+
     def set_effects_volume(self, v: float) -> None:
         self.effects_volume = _volume(v, self.effects_volume)
         self._apply_volumes()
@@ -189,8 +238,9 @@ class Audio:
         self.muted = not self.muted
         if self.available:
             if self.muted:
-                pygame.mixer.stop()          # effects and loops
+                pygame.mixer.stop()          # effects, loops and voices
                 self._loop_channel = None
+                self._speaking = False
             else:
                 self._restart_loop()
         self._apply_volumes()
@@ -207,11 +257,14 @@ class Audio:
     def _apply_volumes(self) -> None:
         if not self.available:
             return
-        pygame.mixer.music.set_volume(0.0 if self.muted else self.music_volume)
+        duck = DUCK if self._speaking else 1.0
+        pygame.mixer.music.set_volume(0.0 if self.muted else self.music_volume * duck)
         if self._loop_channel is not None:
             pygame.mixer.Channel(self._loop_channel).set_volume(self.effects_volume)
+        pygame.mixer.Channel(VOICE_CHANNEL).set_volume(self.voice_volume)
 
     def _save(self) -> None:
         settings.save({"music_volume": self.music_volume,
                        "effects_volume": self.effects_volume,
+                       "voice_volume": self.voice_volume,
                        "muted": self.muted}, self.settings_path)

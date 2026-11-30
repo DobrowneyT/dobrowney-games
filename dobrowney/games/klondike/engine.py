@@ -12,7 +12,7 @@ from datetime import timedelta
 
 from dobrowney.core import hunting
 
-from . import events, world
+from . import events, voices, world
 from .people import PEOPLE, people_at
 from .state import FOOD_PER_DAY, Game, Grave
 
@@ -34,6 +34,7 @@ class Message:
     text: str
     choices: list[tuple[str, str]] = field(default_factory=list)   # (key, label)
     grave: int | None = None      # someone died: their index in game.graves
+    voice: str = ""               # a clip of someone saying the quoted words (voices.py)
 
 
 class Refused(Exception):
@@ -220,7 +221,7 @@ def travel_day(g: Game, rng: random.Random) -> list[Message]:
     msgs = []
     ev = events.roll(g, rng, activity, leg)
     if ev:
-        msgs.append(Message(ev.title, ev.text, ev.choices))
+        msgs.append(Message(ev.title, ev.text, ev.choices, voice=ev.voice))
         if ev.choices:
             g.pending = ev.key
         if ev.lose_day or ev.choices:   # stop to deal with it; no arriving today
@@ -375,7 +376,8 @@ def arrive(g: Game, rng: random.Random) -> list[Message]:
             g.write("The Mounties checked our outfit and let us into Canada.")
             msgs.append(Message("The Mounties", "The North-West Mounted Police check "
                                 f"your outfit: {g.supplies['food']:,} lb of food. "
-                                "'That will do. Welcome to Canada!'"))
+                                f"'{voices.words('mounties_ok')}'",
+                                voice=voices.line("mounties_ok")))
         else:
             g.pending = "mounties"
             short = need - g.supplies["food"]
@@ -386,9 +388,8 @@ def arrive(g: Game, rng: random.Random) -> list[Message]:
                         ("home", "Give up and go home")]
             msgs.append(Message(
                 "The Mounties stop you",
-                f"'You need {need:,} lb of food to enter the Yukon, a year's worth for "
-                f"each of you. You have {g.supplies['food']:,} lb. Nobody starves in "
-                "the Yukon on my watch.'", choices))
+                f"'{voices.words('mounties_stop')}' You need {need:,} lb of food and you "
+                f"have {g.supplies['food']:,} lb.", choices, voice=voices.line("mounties_stop")))
     if p.rapids:
         g.pending = "rapids"
         choices = [("pilot", f"Hire a pilot (${PILOT_PRICE})")] if p.key == "miles_canyon" else []

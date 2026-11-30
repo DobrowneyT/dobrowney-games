@@ -24,6 +24,7 @@ class Ev:
     text: str
     lose_day: bool = False
     choices: list[tuple[str, str]] = field(default_factory=list)
+    voice: str = ""             # a clip of the quoted words (voices.py)
 
 
 @dataclass
@@ -151,10 +152,12 @@ def _lights(g, rng):
 
 
 def _kitten(g, rng):
+    from . import voices
     return Ev("kitten", "A boat full of cats!",
               "A man floats by on a raft piled with crates of cats and kittens. He's taking "
-              "them to Dawson to sell to lonely miners. 'Want one? Five dollars!'",
-              choices=[("yes", "Buy a kitten ($5)"), ("no", "No, thank you")])
+              f"them to Dawson to sell to lonely miners. '{voices.words('kitten')}'",
+              choices=[("yes", "Buy a kitten ($5)"), ("no", "No, thank you")],
+              voice=voices.line("kitten"))
 
 
 def _kitten_answer(g, choice, rng):

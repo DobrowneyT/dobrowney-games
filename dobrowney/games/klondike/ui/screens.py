@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import pygame
 
-from .. import engine, sounds, world
+from .. import engine, sounds, voices, world
 from ..people import people_at
 from ..state import FOOD_PER_DAY, PACES, RATIONS, diary_text, new_game
 from dobrowney.core import widgets as w
@@ -478,6 +478,7 @@ class TalkScreen(Screen):
         self.current = key
         engine.talk(self.g, key)
         self.app.save()
+        self.app.audio.say(voices.person_clip(key))       # they tell you themselves
         self.layout()
 
     def layout(self):
@@ -502,7 +503,10 @@ class TalkScreen(Screen):
             w.text(surf, p.name, (r.x + 24, r.y + 20), 28, w.ACCENT, bold=True)
             w.text(surf, p.who + (" (a real person from history)" if p.real else ""),
                    (r.x + 24, r.y + 62), 18, w.MUTED, width=r.w - 48)
-            w.text(surf, p.story, (r.x + 24, r.y + 110), 22, width=r.w - 48, line_gap=8)
+            y = r.y + 110 + w.text(surf, f"\u201c{p.says}\u201d", (r.x + 24, r.y + 110), 22,
+                                   width=r.w - 48, line_gap=8)
+            if p.note:
+                w.text(surf, p.note, (r.x + 24, y + 14), 17, w.MUTED, width=r.w - 48)
         else:
             w.text(surf, "Who would you like to talk to? Every story you hear goes in "
                    "the back of your diary.", (r.x + 24, r.y + 24), 22, w.MUTED, width=r.w - 48)

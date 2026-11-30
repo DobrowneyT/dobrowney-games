@@ -226,3 +226,38 @@ def test_close_lets_go_of_the_sound_device(make):
     a.update()
     b = make()                                      # and sound comes back with a new one
     assert b.available and pygame.mixer.get_init()
+
+
+# ---- voices ------------------------------------------------------------------------------
+def test_someone_speaks_and_the_music_dips(make, root):
+    (root / "voices").mkdir()
+    shutil.copy(TONE, root / "voices" / "hello.ogg")
+    a = make()
+    a.music("trail")
+    a.say("hello")
+    assert a.speaking and list(a.spoken) == ["hello"]
+    assert pygame.mixer.music.get_volume() == pytest.approx(a.music_volume * audio.DUCK, abs=0.02)
+    for _ in range(20):                              # many effects: the voice goes on
+        a.play("beep")
+    assert pygame.mixer.Channel(audio.VOICE_CHANNEL).get_busy()
+    assert wait_for(lambda: (a.update(), not a.speaking)[1])
+    assert pygame.mixer.music.get_volume() == pytest.approx(a.music_volume, abs=0.02)
+
+
+def test_hush_mute_and_the_voice_volume(make, root, prefs):
+    (root / "voices").mkdir()
+    shutil.copy(TONE, root / "voices" / "hello.ogg")
+    a = make()
+    a.say("hello")
+    a.hush()
+    assert not a.speaking
+    a.say("hello")
+    a.toggle_mute()
+    assert not a.speaking
+    a.say("hello")                                   # muted: nothing
+    assert not a.speaking and list(a.spoken) == ["hello"] * 3
+    a.toggle_mute()
+    a.set_voice_volume(0.4)
+    assert make().voice_volume == pytest.approx(0.4)
+    a.say("nobody")                                  # a missing clip: quiet
+    assert not a.speaking

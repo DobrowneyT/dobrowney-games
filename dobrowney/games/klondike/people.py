@@ -5,7 +5,7 @@ about them. Everyone else is invented, based on the kinds of people who were the
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -14,8 +14,10 @@ class Person:
     place: str
     name: str
     who: str
-    story: str
+    story: str                  # for the diary (what we saw and heard)
     real: bool = False
+    says: str = ""              # what they say to you, in their own words (spoken aloud)
+    note: str = ""              # what they couldn't say themselves (shown, not spoken)
 
 
 PEOPLE: dict[str, Person] = {p.key: p for p in [
@@ -142,3 +144,73 @@ PEOPLE: dict[str, Person] = {p.key: p for p in [
 
 def people_at(place: str) -> list[Person]:
     return [p for p in PEOPLE.values() if p.place == place]
+
+
+# In their own words: shown and spoken on the Talk screen (the story above is the diary's).
+for _key, (_says, _note) in {
+    'clerk': ("I've sold flour to a hundred gold-seekers this week! Buy more food than you think you need. The Mounties won't let anyone into the Yukon without a year's worth. They don't want people starving up there.",
+        ''),
+    'rancher': ("I ride out to watch every train. My brother Ned left for the Klondike in the spring, and he hasn't written since. He's tall, and he wears a red scarf. If you see him, please tell him to write to his sister!",
+        ''),
+    'teamster': ("I've hauled freight on the Cariboo Road for twenty years, with my mules. Let me tell you, the trail north is no road. Take good horses, and pray for grass.",
+        ''),
+    'sailor': ("My steamer is so full that people sleep on the deck beside the horses! Everyone wants to go north. I've never been so busy, or so seasick.",
+        ''),
+    'soapy': ('Welcome to Skagway, friends! You look like smart folks. Let me help you with your money. I know a safe place to keep it, and a game where you can double it!',
+        'A shopkeeper whispered that he works for Soapy Smith, the con man who runs Skagway. We kept our hands on our money.'),
+    'packer': ('My people have used this trail for trade for hundreds of years, long before the gold rush. I can carry a hundred pounds up the pass. You pay me by the pound. Try to keep up!',
+        'The packer is Tlingit. He climbs faster than any of us.'),
+    'mountie_wp': ("Up here you're in Canada. I'll check your outfit and write your names in my book. We keep the law, and we keep people alive.",
+        ''),
+    'martha': ("I came all the way from Chicago. Everyone said a lady couldn't climb the Chilkoot in a long skirt. Well, here I am, climbing it!",
+        "Martha climbed the pass in the summer of 1898. Years later, as Martha Black, she became the second woman ever elected to Canada's Parliament."),
+    'steele': ('Too many boats have been smashed in Miles Canyon. So from now on, no boat runs the rapids without a skilled pilot. And every boat gets a number. If one goes missing, the police will know.',
+        ''),
+    'pilot': ("I've steered more than fifty boats through the canyon. Keep to the middle, where the water humps up, and don't stop paddling!",
+        ''),
+    'trader_h': ("I cut firewood for the steamboats. I've seen boats from Bennett and boats from Teslin, all racing each other to Dawson.",
+        ''),
+    'five': ("Our boat tipped over in the rapids, and we lost half our flour! But at least we're not swimming any more!",
+        'Two brothers from Quebec, laughing as they dry their things.'),
+    'selkirk': ('I run a little school here for any children who stop. Have some fresh bread! And please, send us news from Dawson.',
+        ''),
+    'london': ("I've spent the winter in a cabin near the Stewart River. My gums are sore, the start of scurvy, I think. But the sled dogs! And the wolves! One day I'm going to write stories about them.",
+        'Jack London later wrote a famous book about a sled dog named Buck: The Call of the Wild.'),
+    'miner_q': ("I came for the Cariboo gold rush back in the sixties, and I never left. Every few years there's a new gold rush. Few get rich. The ones who sell the shovels always do.",
+        ''),
+    'gitxsan': ("My people, the Gitxsan, have lived where these rivers meet for thousands of years. I'll show you which trails stay dry, and where your horses can find grass.",
+        ''),
+    'wrangell': ("I've cooked on the Stikine riverboats for three seasons. The river is fast and full of sandbars. Sometimes the boat gets stuck, and we have to pull it off with ropes!",
+        ''),
+    'telegraph': ('Do you know why this town is called Telegraph Creek? Thirty years ago, men tried to build a telegraph line from America to Russia, right through here. Then a cable under the Atlantic Ocean was finished first, and they gave up halfway!',
+        ''),
+    'teslin': ("We build boats for anyone who pays! Look, fill the cracks with pine pitch, like this, and your boat won't leak.",
+        'Two Swedish carpenters, who sing while they saw.'),
+    'merchant': ('The All-Canadian route from Edmonton is the best way to the Klondike. No mountains, no Americans, no customs! And I sell everything you need for it.',
+        ''),
+    'scow': ("I've steered scows down the Athabasca since I was a girl, like my father before me. I know every rapid by its name.",
+        'Marie is a Métis river guide.'),
+    'hbc': ("I've never seen so many strangers! Most of them don't know how far it is. The Klondike is still more than a thousand miles away.",
+        ''),
+    'simpson': ("We trap marten and beaver all winter, and trade the furs here in the spring. And look at your city boots! You'll want moccasins up here.",
+        'A family of trappers. They laughed at our boots.'),
+    'gwichin': ("My people, the Gwich'in, have lived in this land for thousands of years. Let me show you how to make snowshoes. The winter here is long, and dark.",
+        ''),
+    'destruction': ("We've been stuck here since the fall. We took our boat apart to build sleds. We call this place Destruction City, for all the broken boats!",
+        'Arthur and Tom Wheeler, two brothers from England.'),
+    'priest': ('The trail ahead is hundreds of miles of forest and swamp. Let me bless your horses. And here, take this sack of potatoes.',
+        ''),
+    'stjohn': ("My people, the Dane-zaa, have hunted moose and caribou here for generations. I'll trade you some dried meat for tea and tobacco.",
+        ''),
+    'nelson': ("I left Edmonton a year ago, and I'm going home. I've had enough of mosquitoes and muskeg! Good luck to you!",
+        'A prospector from Toronto, turning back.'),
+    'pelly': ("People! I haven't seen people in two months! Sit down, sit down, I have so much to tell you. Don't mind my dogs. They like your food more than you do.",
+        ''),
+    'jim': ('In August 1896, my sister Kate, our nephew Dawson Charlie, George Carmack and I found gold on Rabbit Creek. Now everyone calls it Bonanza Creek, and the whole world is coming here.',
+        ''),
+    'isaac': ('My people, the Hän, fished for salmon here, where the Klondike River meets the Yukon, long before the gold seekers came. Now the town has crowded our land. So we are moving a little way down the river, to Moosehide.',
+        ''),
+    'belinda': ("I carried cotton cloth and hot water bottles over the Chilkoot, and sold them in Dawson for a fortune. Now I'm building a hotel. Don't dig for gold. Sell things to the people who do!",
+        ''),
+}.items():
+    PEOPLE[_key] = replace(PEOPLE[_key], says=_says, note=_note)

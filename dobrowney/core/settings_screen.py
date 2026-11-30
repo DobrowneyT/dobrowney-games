@@ -51,7 +51,7 @@ def toggle_fullscreen() -> None:
 
 class SettingsPanel:
     title = "Settings"
-    SIZE = (680, 530)
+    SIZE = (680, 596)
 
     def __init__(self, audio: Audio, on_close: Callable[[], None], sample: str | None = None,
                  screen: tuple[int, int] = (1280, 720)):
@@ -66,7 +66,7 @@ class SettingsPanel:
         self.layout()
 
     # ---- rows ------------------------------------------------------------------------
-    ROWS = ("Music", "Sound effects", "Sound", "Text size", "Screen")
+    ROWS = ("Music", "Sound effects", "Voices", "Sound", "Text size", "Screen")
 
     def row_y(self, i: int) -> int:
         return self.rect.y + 84 + i * 66
@@ -75,27 +75,31 @@ class SettingsPanel:
         x = self.rect.x + 270
         a = self.audio
         bs = []
-        for i, (key, vol) in enumerate((("music", a.music_volume),
-                                        ("effects", a.effects_volume))):
+        for i, (key, vol) in enumerate(self.volumes()):
             y = self.row_y(i)
             bs.append(w.Button((x, y, 50, 44), "-", lambda k=key: self.volume(k, -1),
                                enabled=vol > 0.001, size=24, key=f"{key}-"))
             bs.append(w.Button((x + 300, y, 50, 44), "+", lambda k=key: self.volume(k, 1),
                                enabled=vol < 0.999, size=24, key=f"{key}+"))
-        bs += self.choices(2, [("On", not a.muted, lambda: self.mute(False), "sound:on"),
+        bs += self.choices(3, [("On", not a.muted, lambda: self.mute(False), "sound:on"),
                                ("Off", a.muted, lambda: self.mute(True), "sound:off")])
         size = w.text_size()
-        bs += self.choices(3, [("Normal", size == "normal", lambda: self.text("normal"),
+        bs += self.choices(4, [("Normal", size == "normal", lambda: self.text("normal"),
                                 "text:normal"),
                                ("Large", size == "large", lambda: self.text("large"),
                                 "text:large")])
-        bs += self.choices(4, [("Full screen", self.fullscreen, lambda: self.screen_mode(True),
+        bs += self.choices(5, [("Full screen", self.fullscreen, lambda: self.screen_mode(True),
                                 "screen:full"),
                                ("Window", not self.fullscreen,
                                 lambda: self.screen_mode(False), "screen:window")])
         bs.append(w.Button((self.rect.centerx - 90, self.rect.bottom - 64, 180, 48), "Done",
                            self.on_close, size=22, key="settings:done"))
         self.buttons = bs
+
+    def volumes(self) -> list[tuple[str, float]]:
+        a = self.audio
+        return [("music", a.music_volume), ("effects", a.effects_volume),
+                ("voices", a.voice_volume)]
 
     def choices(self, row: int, options) -> list[w.Button]:
         out = []
@@ -110,6 +114,8 @@ class SettingsPanel:
     def volume(self, which: str, step: int) -> None:
         if which == "music":
             self.audio.set_music_volume(round(self.audio.music_volume + step * VOLUME_STEP, 2))
+        elif which == "voices":
+            self.audio.set_voice_volume(round(self.audio.voice_volume + step * VOLUME_STEP, 2))
         else:
             self.audio.set_effects_volume(
                 round(self.audio.effects_volume + step * VOLUME_STEP, 2))
@@ -143,7 +149,7 @@ class SettingsPanel:
                bold=True, center=True)
         for i, label in enumerate(self.ROWS):
             w.text(surf, label, (self.rect.x + 40, self.row_y(i) + 10), 21, bold=True)
-        for i, vol in enumerate((self.audio.music_volume, self.audio.effects_volume)):
+        for i, (_, vol) in enumerate(self.volumes()):
             x, y = self.rect.x + 270 + 62, self.row_y(i) + 12
             for k in range(10):
                 on = vol >= (k + 1) * VOLUME_STEP - 0.001
