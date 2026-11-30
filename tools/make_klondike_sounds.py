@@ -182,9 +182,10 @@ def steps(files: list[np.ndarray], secs: float, every: float, gain_db: float,
     return out
 
 
-def make_music(src: Path) -> None:
-    MUSIC_OUT.mkdir(parents=True, exist_ok=True)
-    for name, (file, a, b) in MUSIC.items():
+def make_music(src: Path, table: dict = MUSIC, out: Path = MUSIC_OUT) -> None:
+    """Cut, level and fade each tune in `table` (name -> (file in src/music, start, end))."""
+    out.mkdir(parents=True, exist_ok=True)
+    for name, (file, a, b) in table.items():
         secs = b - a
         fade_in = 0.3 if a == 0 else 2.0
         chain = (f"loudnorm=I=-21:TP=-3:LRA=9,afade=t=in:d={fade_in},"
@@ -193,8 +194,8 @@ def make_music(src: Path) -> None:
                         "-i", str(src / "music" / file), "-af", chain, "-ac", "1",
                         "-ar", "32000", "-map_metadata", "-1", "-fflags", "+bitexact",
                         "-flags:a", "+bitexact", "-c:a", "libvorbis",
-                        "-q:a", "0", str(MUSIC_OUT / f"{name}.ogg")], check=True)
-        print(f"music/{name}.ogg  {secs + 1.5:.0f}s")
+                        "-q:a", "0", str(out / f"{name}.ogg")], check=True)
+        print(f"{out.parent.name}/music/{name}.ogg  {secs + 1.5:.0f}s")
 
 
 def main(src: Path) -> None:

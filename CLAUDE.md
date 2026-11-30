@@ -49,7 +49,8 @@ dobrowney/core/             shared: widgets.py (colours, fonts, Button, TextFiel
                             (~/.local/share/dobrowney-games/settings.json, all games),
                             settings_screen.py (the Settings panel: volumes, mute, text
                             size, full screen; opened from the launch pad and Esc menus)
-dobrowney/launchpad/app.py  the picker; runs each game as its own process
+dobrowney/launchpad/app.py  the picker; runs each game as its own process (music, "New!"
+                            badges, remembers the last game: launchpad/state.json)
 dobrowney/launchpad/updates.py  offers new versions via kidgames' files in
                             /var/lib/kidgames (DOBROWNEY_UPDATE_DIR in tests)
 dobrowney/games/klondike/   world, people, events, engine, state, autoplay (rules) + ui/

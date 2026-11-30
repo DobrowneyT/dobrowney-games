@@ -214,3 +214,15 @@ def test_no_sound_device_still_works_silently(monkeypatch, root, prefs):
     assert a.toggle_mute() is True
     assert list(a.played) == ["beep"] and a.looping == "hum" and a.playing_music is None
     pygame.quit()
+
+
+def test_close_lets_go_of_the_sound_device(make):
+    a = make()
+    a.music("trail")
+    a.loop("hum")
+    a.close()
+    assert pygame.mixer.get_init() is None and not a.available
+    a.play("beep")                                  # still safe to call
+    a.update()
+    b = make()                                      # and sound comes back with a new one
+    assert b.available and pygame.mixer.get_init()

@@ -93,3 +93,70 @@ def test_settings_from_the_launch_pad(pad):
     assert pad.panel is None and pad.running  # Esc closes the panel first
     pad.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
     assert not pad.running
+
+
+# ---- polish (#17) -----------------------------------------------------------------------
+def test_music_plays_and_lets_the_game_have_the_sound(monkeypatch):
+    calls = []
+
+    def runner(cmd, cwd=None):
+        calls.append(pygame.mixer.get_init())           # sound device free while playing
+        return subprocess.CompletedProcess(cmd, 0)
+    p = lp.Launchpad(window=True, runner=runner)
+    p.audio.update()
+    assert p.audio.playing_music == "title"
+    click(p, p.cards[0][0].center)
+    assert calls == [None]
+    p.audio.update()
+    assert p.audio.available and p.audio.playing_music == "title"   # and the music is back
+    pygame.quit()
+
+
+def test_remembers_the_last_game_and_enter_plays_it(monkeypatch):
+    monkeypatch.delenv("DOBROWNEY_PLAY_DIR", raising=False)
+    p = lp.Launchpad(window=True, runner=Runner())
+    assert p.last is None
+    click(p, p.cards[0][0].center)
+    pygame.quit()
+    runner = Runner()
+    p = lp.Launchpad(window=True, runner=runner)
+    assert p.last == "klondike"
+    p.draw()                                            # "Played last time (Enter)"
+    p.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+    assert runner.calls[0][0][-2:] == ["klondike", "--window"]
+    pygame.quit()
+
+
+def test_new_games_get_a_badge_once(monkeypatch):
+    from dobrowney import games
+    p = lp.Launchpad(window=True, runner=Runner())
+    assert p.new == set()                               # first visit: nothing is "new"
+    pygame.quit()
+    extra = games.GameInfo("gold-pan", "Gold Pan", "A test game", "6+", "testing")
+    monkeypatch.setattr(games, "GAMES", games.GAMES + [extra])
+    p = lp.Launchpad(window=True, runner=Runner())
+    assert p.new == {"gold-pan"}
+    p.draw()
+    pygame.quit()
+    p = lp.Launchpad(window=True, runner=Runner())
+    assert p.new == set()                               # seen now
+    pygame.quit()
+
+
+def test_fewer_games_get_bigger_cards():
+    assert lp.card_size(1)[0] > lp.card_size(2)[0] > lp.card_size(3)[0]
+    assert lp.card_size(7) == lp.card_size(3)
+
+
+def test_a_broken_state_file_is_ignored():
+    lp.state_path().parent.mkdir(parents=True, exist_ok=True)
+    lp.state_path().write_text("{oops")
+    p = lp.Launchpad(window=True, runner=Runner())
+    assert p.last is None and p.new == set()
+    pygame.quit()
+
+
+def test_the_launch_pad_tune_is_shipped_and_credited():
+    credits = (assets.ROOT / "CREDITS.md").read_text()
+    tune = assets.asset("launchpad", "music", "title.ogg")
+    assert tune.stat().st_size < 1_000_000 and "### Launch pad music" in credits

@@ -11,6 +11,8 @@ to update, and the launch pad then restarts itself through its own play script.
 """
 from __future__ import annotations
 
+import json
+import math
 import os
 import subprocess
 import sys
@@ -20,13 +22,38 @@ from typing import Callable
 import pygame
 
 from dobrowney import games
-from dobrowney.core import assets, audio, settings_screen
+from dobrowney.core import assets, audio, saves, settings_screen
 from dobrowney.core import widgets as w
 
 from . import updates
 
 W, H = 1280, 720
-CARD_W, CARD_H = 380, 250
+
+
+def card_size(n: int) -> tuple[int, int]:
+    """Bigger cards when there are only a few games."""
+    return {1: (560, 340), 2: (500, 310)}.get(n, (380, 250))
+
+
+# what the launch pad remembers between visits: the games it has shown, the last one played
+def state_path() -> Path:
+    return saves.game_dir("launchpad") / "state.json"
+
+
+def load_state() -> dict | None:
+    try:
+        d = json.loads(state_path().read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def save_state(d: dict) -> None:
+    try:
+        state_path().parent.mkdir(parents=True, exist_ok=True)
+        state_path().write_text(json.dumps(d), encoding="utf-8")
+    except OSError:
+        pass
 
 
 def game_command(game_id: str, window: bool) -> list[str]:
@@ -58,7 +85,17 @@ class Launchpad:
         w._fonts.clear()
         settings_screen.apply_saved()
         self.audio = audio.Audio("launchpad")
+        self.audio.music("title")
         self.panel: settings_screen.SettingsPanel | None = None
+        # "New!" on games added since the last visit (none on the very first visit)
+        old = load_state()
+        ids = [g.id for g in games.GAMES]
+        self.new = set(ids) - set(old.get("seen", [])) if old else set()
+        self.last: str | None = old.get("last") if old else None
+        if self.last not in ids:
+            self.last = None
+        save_state({"seen": ids, "last": self.last})
+        self._title: tuple | None = None
         self.open_window()
         self.icons = {g.id: self._icon(g.id) for g in games.GAMES}
         self.layout()
@@ -77,11 +114,12 @@ class Launchpad:
 
     def layout(self) -> None:
         self.cards: list[tuple[pygame.Rect, games.GameInfo]] = []
+        cw, ch = card_size(len(games.GAMES))
         per_row = max(1, min(3, len(games.GAMES)))
-        x0 = (W - per_row * CARD_W - (per_row - 1) * 30) // 2
+        x0 = (W - per_row * cw - (per_row - 1) * 30) // 2
         for i, g in enumerate(games.GAMES):
-            r = pygame.Rect(x0 + (i % per_row) * (CARD_W + 30), 170 + (i // per_row) * (CARD_H + 30),
-                            CARD_W, CARD_H)
+            r = pygame.Rect(x0 + (i % per_row) * (cw + 30), 170 + (i // per_row) * (ch + 30),
+                            cw, ch)
             self.cards.append((r, g))
         self.buttons = [w.Button((W - 220, H - 76, 180, 50), "Quit", self.quit, size=22, key="quit"),
                         w.Button((W - 420, H - 76, 180, 50), "Settings", self.open_settings,
@@ -127,7 +165,10 @@ class Launchpad:
 
     def play(self, game_id: str) -> None:
         cmd = game_command(game_id, self.window)
+        self.audio.close()                  # the game gets the sound device
         pygame.display.quit()
+        self.last = game_id
+        save_state({"seen": [g.id for g in games.GAMES], "last": game_id})
         try:
             result = self.runner(cmd, cwd=str(assets.ROOT))
             ok = getattr(result, "returncode", 0) == 0
@@ -136,6 +177,8 @@ class Launchpad:
             self.message = f"Couldn't start the game: {err}"
         finally:
             self.open_window()
+            self.audio = audio.Audio("launchpad")
+            self.audio.music("title")
 
     def quit(self) -> None:
         self.running = False
@@ -152,6 +195,9 @@ class Launchpad:
             settings_screen.toggle_fullscreen()
         elif self.audio.handle_key(e):
             pass
+        elif e.type == pygame.KEYDOWN and e.key == pygame.K_RETURN and not self.panel \
+                and not self.updating and games.GAMES:
+            self.play(self.last or games.GAMES[0].id)      # Enter: the last game again
         elif self.panel:
             if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
                 for b in list(self.panel.buttons):
@@ -171,20 +217,29 @@ class Launchpad:
     def draw(self) -> None:
         s = self.surf
         s.fill(w.PAPER_DARK)
-        w.text(s, "DOBROWNEY GAMES", (W // 2, 44), 56, w.INK, bold=True, center=True)
+        self.draw_title(s)
         w.text(s, "Pick a game!", (W // 2, 116), 24, w.ACCENT, center=True)
         mouse = pygame.mouse.get_pos()
         for r, g in self.cards:
             w.panel(s, r, (255, 248, 230) if r.collidepoint(mouse) else w.PANEL)
             icon = self.icons.get(g.id)
+            size = 128 if r.w >= 500 else 96
             if icon:
-                s.blit(pygame.transform.smoothscale(icon, (96, 96)), (r.x + 20, r.y + 20))
-            y = r.y + 22 + w.text(s, g.title, (r.x + 132, r.y + 22), 26, bold=True,
-                                  width=r.w - 150) + 6
-            y = max(r.y + 126, y + w.text(s, g.tagline, (r.x + 132, y), 17, w.MUTED,
-                                          width=r.w - 150) + 8)
+                s.blit(pygame.transform.smoothscale(icon, (size, size)), (r.x + 20, r.y + 20))
+            tx = r.x + size + 40
+            y = r.y + 22 + w.text(s, g.title, (tx, r.y + 22), 30 if size > 96 else 26,
+                                  bold=True, width=r.right - tx - 18) + 6
+            y = max(r.y + size + 30, y + w.text(s, g.tagline, (tx, y), 17, w.MUTED,
+                                                width=r.right - tx - 18) + 8)
             w.text(s, f"Ages {g.ages}", (r.x + 20, y), 16, w.ACCENT, bold=True)
             w.text(s, g.subjects, (r.x + 20, y + 26), 16, width=r.w - 40)
+            if g.id in self.new:
+                badge = pygame.Rect(r.right - 86, r.y - 12, 78, 30)
+                pygame.draw.rect(s, w.ACCENT, badge, border_radius=12)
+                w.text(s, "New!", badge.move(0, 3).midtop, 18, (255, 248, 230), bold=True,
+                       center=True)
+            if g.id == self.last:
+                w.text(s, "Played last time (Enter)", (r.x + 20, r.bottom - 34), 15, w.MUTED)
             if self.updating:
                 w.text(s, "Please wait", (r.right - 140, r.bottom - 34), 16, w.MUTED, bold=True)
             else:
@@ -207,12 +262,28 @@ class Launchpad:
             for b in self.panel.buttons:
                 b.draw(s, mouse)
 
+    def draw_title(self, s: pygame.Surface) -> None:
+        """The title, its letters bobbing gently like a boat on the water."""
+        key = (w.text_size(),)
+        if not self._title or self._title[0] != key:
+            f = w.font(56, bold=True)
+            text = "DOBROWNEY GAMES"
+            x = W // 2 - f.size(text)[0] // 2
+            letters = []
+            for i, ch in enumerate(text):
+                letters.append((f.render(ch, True, w.INK), x + f.size(text[:i])[0]))
+            self._title = (key, letters)
+        t = pygame.time.get_ticks() / 1000
+        for i, (img, x) in enumerate(self._title[1]):
+            s.blit(img, (x, 40 + int(4 * math.sin(t * 2.2 - i * 0.45))))
+
     def run(self) -> None:
         clock = pygame.time.Clock()
         while self.running:
             for e in pygame.event.get():
                 self.handle(e)
             self.tick()
+            self.audio.update()
             if self.running:
                 self.draw()
                 pygame.display.flip()

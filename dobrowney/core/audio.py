@@ -163,6 +163,16 @@ class Audio:
                 log.warning("can't load music %s: %s", path, err)
                 self._music_failed = self._music     # don't try again every frame
 
+    def close(self) -> None:
+        """Stop everything and let go of the sound device (e.g. while another program,
+        like a game started from the launch pad, wants it). Make a new Audio after."""
+        if self.available:
+            pygame.mixer.music.stop()
+            pygame.mixer.stop()
+            pygame.mixer.quit()
+        self.available = False
+        self._music_now = self._loop_channel = None
+
     # ---- volume and mute ----------------------------------------------------------
     def set_music_volume(self, v: float) -> None:
         self.music_volume = _volume(v, self.music_volume)

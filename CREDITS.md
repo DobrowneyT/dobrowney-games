@@ -72,6 +72,15 @@ there says which part of each recording is used).
 | `dawson.ogg` | Dawson City | *Peacherine Rag*, Scott Joplin (1901) | [Scott Joplin - Peacherine Rag (1901)](https://commons.wikimedia.org/wiki/File:Scott_Joplin_-_Peacherine_Rag_(1901).ogg) | Gnissah (piano) | Public domain |
 | `ending.ogg` | the end of the game | *Goin' Home* (the Largo of the *New World Symphony*), Antonín Dvořák (1893) | [Goin' Home - Concert Band](https://commons.wikimedia.org/wiki/File:Goin%27_Home_-_Concert_Band_-_United_States_Air_Force_Band.mp3) | Concert Band of the United States Air Force | Public domain (US government work) |
 
+### Launch pad music (`assets/launchpad/music/`)
+
+| File | Music | Recording (Wikimedia Commons) | By | Licence |
+| --- | --- | --- | --- | --- |
+| `title.ogg` | *The Entertainer*, Scott Joplin (1902) | [Scott Joplin - The Entertainer (1902)](https://commons.wikimedia.org/wiki/File:Scott_Joplin_-_The_Entertainer_(1902).ogg) | Gnissah (piano) | Public domain |
+
+Cut, levelled and faded by `tools/make_launchpad_music.py` (same settings as the Klondike
+music).
+
 ### Klondike Bound maps (`assets/klondike/maps/`)
 
 `whole.jpg`, `prairie.jpg`, `coast.jpg`, `yukon.jpg`, `north.jpg` and `overland.jpg` (the
