@@ -92,7 +92,10 @@ relaying loads, the Mounties' year of food (summit trader), rapids choice, winte
 cabins, hunting/resting on the trail, 33 people with stories (7 real, kept to the
 historical record), diary with the player's own lines + text export, Easter eggs (Soapy
 Smith's fake telegraph, the cat raft, a stray dog, northern lights), Dawson endings
-(mine / wages / business) and score. `autoplay.py` plays every route; a careful robot
+(mine / wages / business) and score. Sounds (`sounds.py` picks them, `core/audio.py`
+plays them): train whistles leaving and arriving, ship and riverboat horns, a loop
+while travelling (train, steamer, paddles, oars, footsteps, snow and wind), coins,
+diary pages, pop-ups; M mutes. No music yet (#3). `autoplay.py` plays every route; a careful robot
 wins all of them with arrival dates close to history.
 
 Playtester feedback (first session): liked it; wants music, sound effects (train
@@ -141,6 +144,6 @@ Ask these when the owner is around; don't guess.
 
 ## Next tasks, in order
 
-See the issues (milestone order): sound + music (core audio, train whistle) → portraits
+See the issues (milestone order): music (#3; core audio is ready) → portraits
 and simple animation → hunting mini-game → fishing → rapids → train interactions →
 paper map from Library of Congress maps → cut-scenes → voices → next game.

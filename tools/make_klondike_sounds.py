@@ -1,0 +1,254 @@
+"""Build assets/klondike/sounds/*.ogg from CC0 / public-domain recordings.
+
+Developer tool, not part of the game: it needs ffmpeg and python3-numpy (both apt
+packages). The game only ever loads the finished .ogg files. CREDITS.md lists each
+output file, the recordings it is made from and their licences.
+
+Get the sources first (one folder, any location):
+
+    SOURCES/kenney/   the unzipped Kenney packs "RPG Audio", "Impact Sounds" and
+                      "Interface Sounds" (kenney.nl, CC0)
+    SOURCES/commons/  these Wikimedia Commons files, saved under their file names with
+                      spaces as underscores: Parovoz_sound.ogg, Steam_engine.ogg,
+                      Cruise_ship_Albatros_ship_horn.ogg, Blümlisalp_Horn.ogg,
+                      Howling_wind.ogg, Shallow_small_river_with_stony_riverbed.ogg
+
+    python3 tools/make_klondike_sounds.py SOURCES
+
+Sounds marked "made here" in CREDITS.md (splashes, the steam hiss) are generated below
+from random noise with a fixed seed, so every run gives the same files.
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+import wave
+from pathlib import Path
+
+import numpy as np
+
+SR = 44100
+OUT = Path(__file__).resolve().parents[1] / "assets" / "klondike" / "sounds"
+rng = np.random.default_rng(1897)
+
+
+# ---- reading, cutting, mixing ---------------------------------------------------------
+def load(path: Path) -> np.ndarray:
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(path), "-ac", "1",
+                          "-ar", str(SR), "-f", "s16le", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.int16).astype(np.float32) / 32768
+
+
+def cut(x: np.ndarray, a: float, b: float) -> np.ndarray:
+    return x[int(a * SR):int(b * SR)].copy()
+
+
+def fade(x: np.ndarray, fin: float = 0.01, fout: float = 0.05) -> np.ndarray:
+    x = x.copy()
+    n_in, n_out = int(fin * SR), int(fout * SR)
+    if n_in:
+        x[:n_in] *= np.linspace(0, 1, n_in)
+    if n_out:
+        x[-n_out:] *= np.linspace(1, 0, n_out)
+    return x
+
+
+def db(v: float) -> float:
+    return 10 ** (v / 20)
+
+
+def peak_to(x: np.ndarray, dbfs: float) -> np.ndarray:
+    return x * (db(dbfs) / max(np.abs(x).max(), 1e-9))
+
+
+def rms_to(x: np.ndarray, dbfs: float) -> np.ndarray:
+    return x * (db(dbfs) / max(np.sqrt((x ** 2).mean()), 1e-9))
+
+
+def silence(secs: float) -> np.ndarray:
+    return np.zeros(int(secs * SR), np.float32)
+
+
+def put(dst: np.ndarray, src: np.ndarray, t: float, gain: float = 1.0) -> None:
+    """Mix src into dst at t seconds (wrapping round the end, for loops)."""
+    i = int(t * SR) % len(dst)
+    n = min(len(src), len(dst))
+    first = min(n, len(dst) - i)
+    dst[i:i + first] += src[:first] * gain
+    dst[:n - first] += src[first:n] * gain
+
+
+def loopify(x: np.ndarray, secs: float, xfade: float = 0.3) -> np.ndarray:
+    """A seamless loop `secs` long: the bit after the end is cross-faded into the start."""
+    n, c = int(secs * SR), int(xfade * SR)
+    assert len(x) >= n + c, "source too short for this loop"
+    out = x[:n].copy()
+    t = np.linspace(0, np.pi / 2, c)
+    out[:c] = x[:c] * np.sin(t) + x[n:n + c] * np.cos(t)
+    return out
+
+
+def band(x: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    spec = np.fft.rfft(x)
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    spec[(f < lo) | (f > hi)] = 0
+    return np.fft.irfft(spec, len(x)).astype(np.float32)
+
+
+def slower(x: np.ndarray, factor: float) -> np.ndarray:
+    """Play slower and lower, like a tape (factor 0.5 = half speed, an octave down)."""
+    idx = np.arange(0, len(x) - 1, factor)
+    return np.interp(idx, np.arange(len(x)), x).astype(np.float32)
+
+
+def best_loop_length(x: np.ndarray, lo: float, hi: float) -> float:
+    """The length between lo and hi seconds where the rhythm repeats best."""
+    hop = 441
+    env = np.array([np.sqrt((x[i:i + hop] ** 2).mean()) for i in range(0, len(x) - hop, hop)])
+    env -= env.mean()
+    best, best_lag = -2.0, lo
+    for lag in range(int(lo * SR / hop), int(hi * SR / hop)):
+        a, b = env[:-lag], env[lag:]
+        c = float((a * b).sum() / (np.sqrt((a * a).sum() * (b * b).sum()) + 1e-9))
+        if c > best:
+            best, best_lag = c, lag * hop / SR
+    return best_lag
+
+
+# ---- sounds made here ------------------------------------------------------------------
+def noise(secs: float) -> np.ndarray:
+    return rng.standard_normal(int(secs * SR)).astype(np.float32)
+
+
+def envelope(secs: float, attack: float, decay: float) -> np.ndarray:
+    t = np.arange(int(secs * SR)) / SR
+    return (np.minimum(t / attack, 1) * np.exp(-np.maximum(t - attack, 0) / decay)).astype(np.float32)
+
+
+def splash(secs: float = 0.5, lo: float = 350, hi: float = 3000, decay: float = 0.12) -> np.ndarray:
+    """Water hit by an oar or a paddle-wheel bucket."""
+    return peak_to(band(noise(secs), lo, hi) * envelope(secs, 0.015, decay), -1)
+
+
+def hiss(secs: float = 1.6) -> np.ndarray:
+    """Steam let out of the engine as the train stops."""
+    return peak_to(band(noise(secs), 2500, 9000) * envelope(secs, 0.06, 0.45), -1)
+
+
+# ---- building --------------------------------------------------------------------------
+def save(name: str, x: np.ndarray) -> None:
+    x = np.clip(x, -1, 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = Path(tmp) / "x.wav"
+        with wave.open(str(wav), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(SR)
+            w.writeframes((x * 32767).astype("<i2").tobytes())
+        OUT.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(wav), "-map_metadata",
+                        "-1", "-c:a", "libvorbis", "-q:a", "4", str(OUT / f"{name}.ogg")],
+                       check=True)
+    print(f"{name}.ogg  {len(x) / SR:.1f}s")
+
+
+def steps(files: list[np.ndarray], secs: float, every: float, gain_db: float,
+          jitter: float = 0.03) -> np.ndarray:
+    out = silence(secs)
+    for i in range(int(round(secs / every))):
+        s = peak_to(files[i % len(files)], gain_db + rng.uniform(-2, 1))
+        put(out, s, i * every + rng.uniform(-jitter, jitter) + jitter)
+    return out
+
+
+def main(src: Path) -> None:
+    k, c = src / "kenney", src / "commons"
+    rpg = k / "rpg-audio" / "Audio"
+    impact = k / "impact-sounds" / "Audio"
+    ui = k / "interface-sounds" / "Audio"
+
+    # -- leaving and arriving
+    whistle = load(c / "Parovoz_sound.ogg")
+    engine = load(c / "Steam_engine.ogg")
+    toot = fade(cut(whistle, 0.05, 0.42), 0.02, 0.08)
+    out = silence(3.9)
+    put(out, peak_to(toot, -2), 0.0)
+    put(out, peak_to(toot, -2), 0.55)
+    put(out, rms_to(fade(cut(engine, 20, 22.6), 0.4, 1.2), -22), 1.3)
+    save("train_leave", out)
+
+    out = silence(4.6)
+    put(out, peak_to(fade(cut(whistle, 0.05, 2.9), 0.03, 0.5), -2), 0.0)
+    put(out, hiss() * db(-10), 2.7)
+    save("train_arrive", out)
+
+    horn = load(c / "Cruise_ship_Albatros_ship_horn.ogg")
+    save("ship_leave", peak_to(fade(cut(horn, 5.35, 9.6), 0.12, 1.4), -6))
+    save("ship_arrive", peak_to(fade(cut(horn, 13.0, 16.6), 0.12, 1.4), -6))
+
+    hoot = peak_to(fade(cut(load(c / "Blümlisalp_Horn.ogg"), 0.0, 1.35), 0.02, 0.3), -2)
+    out = silence(2.9)
+    put(out, hoot, 0.0)
+    put(out, hoot, 1.45)
+    save("riverboat_leave", out)
+    save("riverboat_arrive", np.concatenate([hoot, silence(0.2)]))
+
+    # -- small sounds
+    save("coins", peak_to(load(rpg / "handleCoins.ogg"), -3))
+    save("page", peak_to(load(rpg / "bookFlip2.ogg"), -4))
+    save("popup", peak_to(load(ui / "maximize_009.ogg"), -8))
+
+    # -- loops while travelling
+    river = load(c / "Shallow_small_river_with_stony_riverbed.ogg")
+    straps = [load(rpg / "beltHandle1.ogg"), load(rpg / "beltHandle2.ogg")]
+
+    grass = [load(impact / f"footstep_grass_00{i}.ogg") for i in range(5)]
+    out = steps(grass, 4.4, 0.55, -6)
+    put(out, peak_to(straps[0], -20), 0.3)
+    put(out, peak_to(straps[1], -22), 2.5)
+    save("walk", out)
+
+    gravel = [load(rpg / f"footstep0{i}.ogg") for i in range(10)]
+    out = steps(gravel, 4.8, 0.8, -5)
+    put(out, peak_to(straps[1], -16), 0.5)
+    put(out, peak_to(straps[0], -17), 2.9)
+    save("climb", out)
+
+    snow = [load(impact / f"footstep_snow_00{i}.ogg") for i in range(5)]
+    wind = load(c / "Howling_wind.ogg")
+    out = rms_to(loopify(band(cut(wind, 36, 47), 80, 5000), 9.6, 1.0), -30)
+    out += steps(snow, 9.6, 0.6, -7)
+    save("walk_snow", out)
+
+    water = loopify(cut(river, 1.0, 9.0), 6.0, 0.8)
+    out = rms_to(water, -32)
+    creak = load(rpg / "creak1.ogg")
+    for i in range(3):                       # an oar stroke every 2 seconds
+        put(out, peak_to(creak, -20), i * 2.0)
+        put(out, splash(0.6, 300, 2500, 0.16) * db(-9), i * 2.0 + 0.3)
+    save("rowing", out)
+
+    beat = best_loop_length(cut(engine, 20, 34), 5.5, 6.2)
+    save("train", rms_to(loopify(cut(engine, 20, 20 + beat + 0.4), beat, 0.25), -20))
+
+    thrum = band(slower(cut(engine, 20, 36), 0.5), 30, 700)
+    beat2 = best_loop_length(thrum, 7.0, 8.5)
+    out = rms_to(loopify(thrum, beat2, 0.4), -26)
+    put(out, rms_to(band(loopify(cut(river, 1.0, 11.0), beat2, 1.0), 60, 1500), -28), 0)
+    save("steamer", out)
+
+    out = rms_to(loopify(thrum, beat2, 0.4), -30)
+    out += rms_to(loopify(cut(river, 2.0, 12.0), beat2, 1.0), -31)
+    paddles = int(round(beat2 / 0.6))
+    for i in range(paddles):                 # the stern wheel's buckets hitting the water
+        put(out, splash(0.45, 250, 2200, 0.10) * db(-13 + rng.uniform(-2, 1)),
+            i * beat2 / paddles)
+    save("riverboat", out)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    main(Path(sys.argv[1]))

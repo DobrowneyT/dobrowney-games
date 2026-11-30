@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import pygame
 
-from .. import engine, world
+from .. import engine, sounds, world
 from ..people import people_at
 from ..state import FOOD_PER_DAY, PACES, RATIONS, diary_text, new_game
 from dobrowney.core import widgets as w
@@ -31,6 +31,10 @@ class Screen:
         """Rebuild buttons from the current game state (called after every change)."""
 
     def event(self, e: pygame.event.Event) -> bool:
+        return False
+
+    def typing(self) -> bool:
+        """True while a text box has the keyboard (so M types an m, not mute)."""
         return False
 
     def update(self) -> None:
@@ -71,7 +75,8 @@ class TitleScreen(Screen):
                 pygame.draw.polygon(surf, (246, 240, 228), [(px, py), (px - 30, py + 40), (px + 30, py + 40)])
         w.text(surf, "KLONDIKE BOUND", (W // 2, 90), 64, w.INK, bold=True, center=True)
         w.text(surf, "Winnipeg to the gold fields, 1897", (W // 2, 180), 26, w.ACCENT, center=True)
-        w.text(surf, "Esc: menu   F11: full screen", (W // 2, H - 34), 15, w.MUTED, center=True)
+        w.text(surf, "Esc: menu   F11: full screen   M: sound on/off", (W // 2, H - 34), 15,
+               w.MUTED, center=True)
 
 
 # ---- party names -------------------------------------------------------------------
@@ -109,6 +114,9 @@ class NamesScreen(Screen):
             return True
         return any(f.event(e) for f in self.fields)
 
+    def typing(self):
+        return any(f.focus for f in self.fields)
+
     def draw(self, surf):
         background(surf)
         w.text(surf, "Who is going to the Klondike?", (W // 2, 120), 36, bold=True, center=True)
@@ -135,11 +143,13 @@ class ShopScreen(Screen):
         self.layout()
 
     def buy(self):
+        before = sounds.before(self.g)
         try:
             engine.checkout(self.g, {k: n for k, n in self.cart.items() if n})
         except engine.Refused as err:
             self.app.popup("Can't buy that", str(err))
             return
+        self.app.play_sounds(before)
         self.app.save()
         self.app.set_screen(JourneyScreen(self.app))
 
@@ -205,23 +215,27 @@ class ShopScreen(Screen):
 class JourneyScreen(Screen):
     X = 800
     PW = W - 800 - 16
+    TRAVEL_SOUND_MS = 1800
 
     def __init__(self, app):
         super().__init__(app)
         self.map = MapView(pygame.Rect(16, 16, 768, H - 32))
         self.auto = False
         self.next_tick = 0
+        self.sound_until = 0     # the travel loop keeps going a moment after one day
 
     # -- actions
     def run(self, fn, *args):
+        before = sounds.before(self.g)
         try:
             msgs = fn(*args)
         except engine.Refused as err:
             self.app.popup("Not now", str(err))
             return
-        self.app.after_turn(msgs or [])
+        self.app.after_turn(msgs or [], before)
 
     def travel(self):
+        self.sound_until = pygame.time.get_ticks() + self.TRAVEL_SOUND_MS
         self.run(engine.travel_day, self.g, self.app.rng)
 
     def keep_going(self):
@@ -234,15 +248,15 @@ class JourneyScreen(Screen):
         self.layout()
 
     def update(self):
-        if not self.auto:
-            return
-        if self.app.popups or not self.g.leg or self.g.pending or self.g.over:
-            self.stop()
-            return
         now = pygame.time.get_ticks()
-        if now >= self.next_tick:
-            self.next_tick = now + self.app.day_ms
-            self.travel()
+        if self.auto:
+            if self.app.popups or not self.g.leg or self.g.pending or self.g.over:
+                self.stop()
+            elif now >= self.next_tick:
+                self.next_tick = now + self.app.day_ms
+                self.travel()
+        moving = (self.auto or now < self.sound_until) and not self.app.popups
+        self.app.audio.loop(sounds.ambience(self.g) if moving else None)
 
     def cycle(self, attr, options):
         cur = getattr(self.g, attr)
@@ -417,6 +431,7 @@ class DiaryScreen(Screen):
         self.tab = "diary"
         self.page = max(0, (len(self.g.diary) - 1) // self.PER_PAGE)
         self.field = w.TextField((40, H - 132, W - 80, 44), limit=200, size=19)
+        app.audio.play(sounds.PAGE)
 
     def write(self):
         t = self.field.value.strip()
@@ -450,11 +465,14 @@ class DiaryScreen(Screen):
             self.buttons = [b for b in self.buttons if b.key not in ("prev", "next")]
 
     def set_tab(self, tab):
+        if tab != self.tab:
+            self.app.audio.play(sounds.PAGE)
         self.tab = tab
         self.layout()
 
     def turn(self, n):
         self.page += n
+        self.app.audio.play(sounds.PAGE)
         self.layout()
 
     def event(self, e):
@@ -462,6 +480,9 @@ class DiaryScreen(Screen):
             self.write()
             return True
         return self.field.event(e)
+
+    def typing(self):
+        return self.field.focus
 
     def draw(self, surf):
         from datetime import date

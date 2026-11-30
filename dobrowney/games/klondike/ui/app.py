@@ -6,9 +6,10 @@ from pathlib import Path
 
 import pygame
 
-from .. import engine, state
+from .. import engine, sounds, state
 from ..engine import Message
 from . import screens
+from dobrowney.core import audio
 from dobrowney.core import widgets as w
 
 W, H = screens.W, screens.H
@@ -40,12 +41,14 @@ class Popup:
 class App:
     def __init__(self, fullscreen: bool = False, save_path: Path | None = None,
                  seed: int | None = None, day_ms: int = 250):
+        audio.pre_init()
         pygame.init()
         w._fonts.clear()        # fonts from an earlier pygame.init() are invalid
         pygame.display.set_caption("Klondike Bound")
         flags = pygame.SCALED | (pygame.FULLSCREEN if fullscreen else 0)
         self.surf = pygame.display.set_mode((W, H), flags)
         pygame.key.start_text_input()
+        self.audio = audio.Audio("klondike")
         self.save_path = save_path
         self.rng = random.Random(seed)
         self.day_ms = day_ms
@@ -59,36 +62,52 @@ class App:
     # -- screens and messages
     def set_screen(self, s: screens.Screen) -> None:
         self.screen = s
+        self.audio.loop(None)
         s.layout()
 
-    def popup(self, title: str, body: str, buttons=None) -> None:
-        self.popups.append(Popup(title, body, buttons or [("OK", self.close_popup)]))
+    def push(self, p: Popup, pop: bool = True) -> None:
+        if pop and not self.popups:
+            self.audio.play(sounds.POPUP, 0.7)
+        self.popups.append(p)
+
+    def popup(self, title: str, body: str, buttons=None, pop: bool = True) -> None:
+        self.push(Popup(title, body, buttons or [("OK", self.close_popup)]), pop)
 
     def close_popup(self) -> None:
         if self.popups:
             self.popups.pop(0)
         self.check_over()
 
-    def show(self, msgs: list[Message]) -> None:
+    def show(self, msgs: list[Message], pop: bool = True) -> None:
         for m in msgs:
             if m.choices:
-                self.popups.append(Popup(m.title, m.text, [
-                    (label, lambda k=key: self.choose(k)) for key, label in m.choices]))
+                self.push(Popup(m.title, m.text, [
+                    (label, lambda k=key: self.choose(k)) for key, label in m.choices]), pop)
             else:
-                self.popup(m.title, m.text)
+                self.popup(m.title, m.text, pop=pop)
 
     def choose(self, key: str) -> None:
         self.popups.pop(0)
+        before = sounds.before(self.game)
         try:
             msgs = engine.choose(self.game, key, self.rng)
         except engine.Refused as err:
             msgs = [Message("Not now", str(err))]
-        self.after_turn(msgs)
+        self.after_turn(msgs, before)
 
-    def after_turn(self, msgs: list[Message]) -> None:
+    def play_sounds(self, before: sounds.Before) -> bool:
+        """Play what goes with the move since `before`; True if anything played."""
+        names = sounds.after(before, self.game)
+        for name in names:
+            self.audio.play(name)
+        return bool(names)
+
+    def after_turn(self, msgs: list[Message], before: sounds.Before | None = None) -> None:
         self.save()
+        played = before is not None and self.play_sounds(before)
         # a decision always comes last, after the news that led to it
-        self.show([m for m in msgs if not m.choices] + [m for m in msgs if m.choices])
+        self.show([m for m in msgs if not m.choices] + [m for m in msgs if m.choices],
+                  pop=not played)
         self.screen.layout()
         self.check_over()
 
@@ -139,7 +158,7 @@ class App:
         if self.game and not self.game.over:
             buttons.append(("Save and go to the start screen", self.to_title))
         buttons.append(("Save and quit", self.quit))
-        self.popups.append(Popup("Menu", "Your journey is saved automatically.", buttons))
+        self.push(Popup("Menu", "Your journey is saved automatically.", buttons))
 
     def to_title(self) -> None:
         self.save()
@@ -154,6 +173,8 @@ class App:
     def handle(self, e: pygame.event.Event) -> None:
         if e.type == pygame.QUIT:
             self.quit()
+        elif self.audio.handle_key(e, typing=self.screen.typing()):
+            pass
         elif e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
             if self.popups and self.popups[0].title == "Menu":
                 self.close_popup()
@@ -180,6 +201,7 @@ class App:
             if not self.running:
                 return
         self.screen.update()
+        self.audio.update()
         self.draw()
 
     def draw(self) -> None:
@@ -192,6 +214,9 @@ class App:
             p.draw(self.surf)
             for b in p.buttons:
                 b.draw(self.surf, mouse)
+        if self.audio.muted:
+            img = w.font(13).render("sound off (M)", True, w.MUTED)
+            self.surf.blit(img, (W - img.get_width() - 8, 2))
 
     def run(self) -> None:
         while self.running:

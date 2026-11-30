@@ -15,6 +15,7 @@ from dobrowney.games.klondike.ui.app import App  # noqa: E402
 @pytest.fixture
 def app(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))     # sound settings
     a = App(save_path=tmp_path / "save.json", seed=5, day_ms=0)
     yield a
     pygame.quit()
@@ -181,3 +182,70 @@ def test_a_lost_game_shows_the_end(app):
     while app.popups:
         click(app, "popup:0")
     assert isinstance(app.screen, screens.EndScreen) and app.game.over == "lost"
+
+
+# ---- sounds (the dummy audio driver plays them to nowhere; audio.played lists them) ----
+def test_the_train_goes_toot_toot(app):
+    start(app)
+    assert "popup" in app.audio.played                  # the Winnipeg pop-up
+    click(app, "food+10")
+    click(app, "buy")
+    assert app.audio.played[-1] == "coins"
+    click(app, "go:calgary")
+    assert app.audio.played[-1] == "train_leave"
+    click(app, "keep")
+    app.frame([])
+    assert app.audio.looping == "train" and not app.popups     # chugging along
+    for _ in range(40):
+        if app.game.place == "calgary":
+            break
+        if app.popups:
+            click(app, "popup:0")
+        app.frame([])
+    assert app.game.place == "calgary"
+    assert "train_arrive" in app.audio.played
+    app.frame([])
+    assert app.audio.looping is None                    # the station is quiet
+
+
+def test_one_day_of_walking_sounds_then_stops(app, monkeypatch):
+    start(app)
+    g = app.game
+    g.place, g.leg, g.visited = None, ("dyea", "chilkoot"), ["winnipeg", "dyea"]
+    g.supplies["food"] = 2000
+    app.set_screen(screens.JourneyScreen(app))
+    click(app, "travel")
+    while app.popups:
+        click(app, "popup:0")
+    app.frame([])
+    assert app.audio.looping == "climb"
+    monkeypatch.setattr(screens.JourneyScreen, "TRAVEL_SOUND_MS", -1)
+    app.screen.sound_until = 0
+    app.frame([])
+    assert app.audio.looping is None
+
+
+def test_the_diary_rustles(app):
+    start(app)
+    click(app, "leave")
+    click(app, "diary")
+    assert app.audio.played[-1] == "page"
+    click(app, "tab:stories")
+    assert list(app.audio.played).count("page") == 2
+
+
+def test_m_turns_the_sound_off_but_still_types_in_names(app):
+    m = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_m)
+    click(app, "new")
+    app.handle(m)
+    type_text(app, "Sam")
+    assert not app.audio.muted and app.screen.fields[0].value == "Sam"
+    app.screen.fields[0].value = "Ada"
+    click(app, "start")
+    click(app, "popup:0")
+    click(app, "leave")
+    app.handle(m)
+    assert app.audio.muted
+    app.draw()                                          # shows "sound off (M)"
+    app.handle(m)
+    assert not app.audio.muted
