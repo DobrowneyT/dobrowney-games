@@ -64,6 +64,7 @@ class Game:
     stories: list[str] = field(default_factory=list)      # keys of people met
     graves: list[Grave] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)        # easter eggs etc.
+    scenes: list[str] = field(default_factory=list)       # cut-scenes already shown
     gold: float = 0.0                                     # dollars' worth
     pending: str | None = None     # a decision the player must make first
     weather: str = ""              # today's: "clear", "rain", "snow" (for the travel scene)

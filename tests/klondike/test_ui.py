@@ -10,6 +10,7 @@ import pytest  # noqa: E402
 from dobrowney.games.klondike import autoplay, state  # noqa: E402
 from dobrowney.games.klondike.ui import screens  # noqa: E402
 from dobrowney.games.klondike.ui.app import App  # noqa: E402
+from dobrowney.games.klondike.ui.cutscene import CutsceneScreen  # noqa: E402
 
 
 @pytest.fixture
@@ -17,6 +18,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))     # sound settings
     a = App(save_path=tmp_path / "save.json", seed=5, day_ms=0)
+    a.fast_scenes = True                     # cut-scenes end at once (one has its own test)
     yield a
     pygame.quit()
 
@@ -26,6 +28,8 @@ def buttons(app):
 
 
 def click(app, key):
+    if isinstance(app.screen, CutsceneScreen):
+        app.frame([])                            # (fast_scenes: it ends at once)
     b = next((b for b in buttons(app) if b.key == key), None)
     assert b is not None, f"no button {key}: {[x.key for x in buttons(app)]}"
     assert b.enabled, f"button {key} is disabled ({b.hint})"
@@ -88,6 +92,9 @@ def test_a_whole_game_by_clicking(app, route):
         g = app.game
         if isinstance(app.screen, screens.EndScreen):
             break
+        if isinstance(app.screen, CutsceneScreen):
+            app.frame([])
+            continue
         if app.popups:
             click(app, choice_for(app))
             continue
@@ -121,6 +128,9 @@ def test_a_whole_game_by_clicking(app, route):
             raise AssertionError(f"stuck at {g.place}: {go.hint if go else keys}")
     assert isinstance(app.screen, screens.EndScreen), app.game.diary[-1].text
     assert app.game.over == "won"
+    assert app.game.scenes == {"chilkoot": ["winnipeg", "rockies", "golden_stairs", "bennett", "dawson"],
+                               "stikine": ["winnipeg", "rockies", "dawson"],
+                               "mackenzie": ["winnipeg", "dawson"]}[route]
     click(app, "export")
     assert screens.export_path(app.game).read_text().startswith("KLONDIKE BOUND")
 
@@ -220,6 +230,7 @@ def test_one_day_of_walking_sounds_then_stops(app, monkeypatch):
     g = app.game
     g.place, g.leg, g.visited = None, ("dyea", "chilkoot"), ["winnipeg", "dyea"]
     g.supplies["food"] = 2000
+    g.scenes = ["golden_stairs"]                        # (the cut-scene was seen)
     app.set_screen(screens.JourneyScreen(app))
     click(app, "travel")
     while app.popups:
@@ -403,6 +414,59 @@ def test_the_train_scene_with_the_map_one_click_away(app):
         app.frame([])
     assert app.game.place == "calgary" and not app.screen.showing_scene()
     assert "map" in {b.key for b in app.screen.buttons}
+
+
+def test_a_cut_scene_plays_through_then_the_news(app):
+    from dobrowney.games.klondike import cutscenes, voices
+    app.fast_scenes = False
+    start(app)
+    click(app, "food+10")
+    click(app, "buy")
+    app.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1,
+                                  pos=app.screen.button("go:calgary").rect.center))
+    s = app.screen
+    assert isinstance(s, CutsceneScreen) and s.scene.key == "winnipeg"
+    assert app.game.scenes == ["winnipeg"]               # saved: it won't play again
+    assert not s.buttons and not app.popups
+    for e in (pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(640, 360)),
+              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, unicode=" ")):
+        app.handle(e)                                    # can't be skipped
+    assert app.screen is s
+    app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, unicode=""))
+    assert app.popups and app.popups[0].title == "Menu"  # Esc: the menu, and it waits
+    t = s.t
+    app.frame([])
+    assert s.t == t
+    app.close_popup()
+    surf = pygame.Surface((1280, 720))
+    while app.screen is s:
+        s.advance(0.25)
+        if app.screen is s:
+            s.draw(surf)
+    assert voices.line("scene_winnipeg") in app.audio.spoken
+    assert s.t >= cutscenes.SCENES["winnipeg"].secs
+    assert isinstance(app.screen, screens.JourneyScreen)
+    assert app.game.leg == ("winnipeg", "calgary")
+    click(app, "keep")                                   # on with the journey
+    app.frame([])
+    assert not isinstance(app.screen, CutsceneScreen)
+
+
+def test_dawson_choices_come_after_its_cut_scene(app):
+    start(app)
+    g = app.game
+    g.place, g.leg, g.visited = None, ("fort_selkirk", "dawson"), ["winnipeg", "fort_selkirk"]
+    g.boat = True
+    g.supplies["food"] = 2000
+    g.km_done = g.current_leg().km - 1                  # one more day to Dawson
+    app.fast_scenes = False
+    app.set_screen(screens.JourneyScreen(app))
+    click(app, "travel")
+    assert g.place == "dawson" and isinstance(app.screen, CutsceneScreen)
+    assert not app.popups                                # the news waits for the pictures
+    app.screen.finish()
+    assert isinstance(app.screen, screens.JourneyScreen)
+    assert app.popups and app.popups[-1].title == "Dawson City!"
 
 
 # ---- hunting yourself ---------------------------------------------------------------------

@@ -58,7 +58,8 @@ dobrowney/launchpad/app.py  the picker; runs each game as its own process (music
 dobrowney/launchpad/updates.py  offers new versions via kidgames' files in
                             /var/lib/kidgames (DOBROWNEY_UPDATE_DIR in tests)
 dobrowney/games/klondike/   world, people, events, engine, state, autoplay (rules) + ui/
-assets/GAME/                icon.png, sounds/*.ogg, music/*.ogg, maps/*.jpg; assets/launchpad/icon.png
+assets/GAME/                icon.png, sounds/*.ogg, music/*.ogg, maps/*.jpg,
+                            scenes/*.jpg; assets/launchpad/icon.png
 tools/                      developer scripts (not run by the games): building the sounds,
                             music and old-map pictures from their public-domain sources
 tests/GAME/, tests/core/, tests/launchpad/, tests/test_registry.py
@@ -135,6 +136,12 @@ Travel scenes (#5): while travelling, a moving picture takes the map's place
 walking with packs, horses and the dog, climbing the pass, and a cabin with smoke while
 iced in; parallax, day and night, the day's rain or snow (`Game.weather`). It moves while
 the travel sounds play. "Show the map" swaps back (remembered as `app.prefer_map`).
+Cut-scenes (#11): six short (14-17 s), unskippable moving pictures: leaving Winnipeg,
+into the Rockies, Skagway, the Golden Stairs, Lake Bennett, Dawson. Old photographs pan
+in a frame with the narrator's words spoken (Piper, `voices.LINES["scene_<key>"]`) and
+printed. `cutscenes.py` says when each is due (once per game, `Game.scenes`) and what
+shows when; `ui/cutscene.py` plays it before that move's pop-ups (`app.after_turn`);
+pictures are saved at display size by `tools/make_klondike_scenes.py`, so nothing scales.
 The party is 2 to 5 travellers (#16); starting money is $150 + $350 each
 (`world.start_money`), and the autoplayer (`autoplay.py 100 PARTY`) wins every route at every size. `autoplay.py` plays every route; a careful robot
 wins all of them with arrival dates close to history.
@@ -179,6 +186,6 @@ Ask these when the owner is around; don't guess.
 ## Next tasks, in order
 
 See the issues (milestone order): rapids → train interactions →
-cut-scenes → next game.
+next game.
 Also ready, not yet placed in that order by the owner: #31 (create travellers),
 #35 (stake a claim), #38 (start in July 1897).

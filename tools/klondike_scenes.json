@@ -1,0 +1,184 @@
+{
+ "bennett_boats": {
+  "box": [
+   0.0,
+   0.0,
+   1.0,
+   0.9
+  ],
+  "by": "H. J. Goetzman",
+  "date": "1898",
+  "file": "File:Boats, scows and tent city along the shores of Bennett Lake, 1898 (AL+CA 1441).jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Boats,_scows_and_tent_city_along_the_shores_of_Bennett_Lake,_1898_(AL%2BCA_1441).jpg"
+ },
+ "bennett_lake": {
+  "box": [
+   0.008,
+   0.03,
+   0.99,
+   0.95
+  ],
+  "by": "Arthur C. Pillsbury",
+  "date": "May 1, 1899",
+  "file": "File:Bennett, British Columbia, May 1, 1899 - DPLA - 7d796eda0dee3ca4360d870e2dab235b.jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Bennett,_British_Columbia,_May_1,_1899_-_DPLA_-_7d796eda0dee3ca4360d870e2dab235b.jpg"
+ },
+ "bow_valley": {
+  "box": [
+   0.17,
+   0.16,
+   0.83,
+   0.77
+  ],
+  "by": "Wm. Notman & Son (Rijksmuseum)",
+  "date": "ca. 1903",
+  "file": "File:Gezicht over Bow valley in Alberta Bow Valley from Banff Springs Hotel on the Canadian Pacific Railway (titel op object), RP-F-F16115-A.jpg",
+  "licence": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File:Gezicht_over_Bow_valley_in_Alberta_Bow_Valley_from_Banff_Springs_Hotel_on_the_Canadian_Pacific_Railway_(titel_op_object),_RP-F-F16115-A.jpg"
+ },
+ "cpr_train": {
+  "box": [
+   0.0,
+   0.04,
+   1.0,
+   0.86
+  ],
+  "by": "John F. Cooke",
+  "date": "1885",
+  "file": "File:C.P.R. Train 167 Crossing Bridge over Nipigon River.jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:C.P.R._Train_167_Crossing_Bridge_over_Nipigon_River.jpg"
+ },
+ "dawson_front": {
+  "box": [
+   0.008,
+   0.03,
+   0.99,
+   0.92
+  ],
+  "by": "Arthur C. Pillsbury",
+  "date": "ca. 1899",
+  "file": "File:1st Ave. and 2nd St. in Dawson City, Yukon, ca. 1899 - DPLA - ce845f84649e9fa27995ca012ba62d52.jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:1st_Ave._and_2nd_St._in_Dawson_City,_Yukon,_ca._1899_-_DPLA_-_ce845f84649e9fa27995ca012ba62d52.jpg"
+ },
+ "dawson_landing": {
+  "box": [
+   0.0,
+   0.15,
+   1.0,
+   0.85
+  ],
+  "by": "H. J. Goetzman",
+  "date": "ca. 1898",
+  "file": "File:Waterfront showing scows tied up to boat landing, Dawson, Yukon Territory, circa 1898 (AL+CA 1446).jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Waterfront_showing_scows_tied_up_to_boat_landing,_Dawson,_Yukon_Territory,_circa_1898_(AL%2BCA_1446).jpg"
+ },
+ "golden_stairs": {
+  "box": [
+   0.0,
+   0.0,
+   1.0,
+   1.0
+  ],
+  "by": "Eric A. Hegg",
+  "date": "1898",
+  "file": "File:Miners climb Chilkoot.jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Miners_climb_Chilkoot.jpg"
+ },
+ "illecillewaet": {
+  "box": [
+   0.195,
+   0.17,
+   0.835,
+   0.795
+  ],
+  "by": "unknown (Rijksmuseum)",
+  "date": "ca. 1903",
+  "file": "File:Illicilliwaet Valley en de loop van de Canadian Pacific Railway geizen vanaf Mount Abbot Glacier Illicilliwaet Valley from Mt. Abbot Glacier (titel op object), RP-F-F16127-B.jpg",
+  "licence": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File:Illicilliwaet_Valley_en_de_loop_van_de_Canadian_Pacific_Railway_geizen_vanaf_Mount_Abbot_Glacier_Illicilliwaet_Valley_from_Mt._Abbot_Glacier_(titel_op_object),_RP-F-F16127-B.jpg"
+ },
+ "skagway_broadway": {
+  "box": [
+   0.0,
+   0.02,
+   1.0,
+   0.97
+  ],
+  "by": "Eric A. Hegg",
+  "date": "1898",
+  "file": "File:Broadway, Skagway, Alaska, May 20, 1898 (HEGG 223).jpeg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Broadway,_Skagway,_Alaska,_May_20,_1898_(HEGG_223).jpeg"
+ },
+ "skagway_waterfront": {
+  "box": [
+   0.01,
+   0.08,
+   0.985,
+   0.93
+  ],
+  "by": "Arthur C. Pillsbury",
+  "date": "ca. 1899",
+  "file": "File:Aerial view of Skagway waterfront, Alaska, ca. 1899 - DPLA - b25e7c6e8c12bbfa46d4567b337eb296.jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_Skagway_waterfront,_Alaska,_ca._1899_-_DPLA_-_b25e7c6e8c12bbfa46d4567b337eb296.jpg"
+ },
+ "the_loop": {
+  "box": [
+   0.185,
+   0.19,
+   0.81,
+   0.81
+  ],
+  "by": "unknown (Rijksmuseum)",
+  "date": "ca. 1903",
+  "file": "File:The Loop met de Canadian Pacific Railway in British Columbia The Loop-Glacier British Columbia (titel op object), RP-F-F16127-A.jpg",
+  "licence": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File:The_Loop_met_de_Canadian_Pacific_Railway_in_British_Columbia_The_Loop-Glacier_British_Columbia_(titel_op_object),_RP-F-F16127-A.jpg"
+ },
+ "the_scales": {
+  "box": [
+   0.0,
+   0.02,
+   1.0,
+   0.98
+  ],
+  "by": "unknown (Popular Science Monthly, 1899)",
+  "date": "1898",
+  "file": "File:PSM V55 D025 Prospectors climbing chilkoot pass 1898.png",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:PSM_V55_D025_Prospectors_climbing_chilkoot_pass_1898.png"
+ },
+ "whipsawing": {
+  "box": [
+   0.0,
+   0.0,
+   1.0,
+   0.86
+  ],
+  "by": "Asahel Curtis",
+  "date": "ca. 1898",
+  "file": "File:Whipsawing lumber in the snow to build boats at Lake Bennett, British Columbia (CURTIS 553).jpeg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Whipsawing_lumber_in_the_snow_to_build_boats_at_Lake_Bennett,_British_Columbia_(CURTIS_553).jpeg"
+ },
+ "winnipeg_view": {
+  "box": [
+   0.03,
+   0.07,
+   0.97,
+   0.81
+  ],
+  "by": "Thaddeus Mortimer Fowler",
+  "date": "1880",
+  "file": "File:Bird’s Eye View of Saint Boniface, Manitoba (1880) (2229269685).jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Bird%E2%80%99s_Eye_View_of_Saint_Boniface,_Manitoba_(1880)_(2229269685).jpg"
+ }
+}

@@ -77,7 +77,8 @@ there says which part of each recording is used).
 
 ### Klondike Bound voices (`assets/klondike/voices/`)
 
-The people's words (`people.py`, `says`) and a few lines in pop-ups are spoken. The clips
+The people's words (`people.py`, `says`), a few lines in pop-ups and the cut-scenes'
+narrator (`cutscenes.py`) are spoken. The clips
 are made by `tools/make_klondike_voices.py` with [Piper](https://github.com/OHF-Voice/piper1-gpl)
 text-to-speech (GPL; a tool used to make the clips, not part of the games), each voice a
 little slower or faster, higher or lower (`voices.py`). Only voices whose recordings are
@@ -183,3 +184,28 @@ same sepia as the maps; `tools/klondike_portraits.json` has each crop box and so
 | `people/trader_h.jpg` | [Prospectors and log cabin at Derwent, Alaska, ca. 1899 - DPLA - 805...](https://commons.wikimedia.org/wiki/File:Prospectors_and_log_cabin_at_Derwent,_Alaska,_ca._1899_-_DPLA_-_805cd76975f05a03be8a90654cb39358.jpg) | Arthur Clarence Pillsbury | circa 1899 | Public domain |
 | `people/wrangell.jpg` | [Three women from the Faust and Busch families with a Chinese man at...](https://commons.wikimedia.org/wiki/File:Three_women_from_the_Faust_and_Busch_families_with_a_Chinese_man_at_the_Chinese_exhibit_during_the_1904_World%27s_Fair._-_DPLA_-_b743b88b2e8344d7a4b101a860458c38_(page_1).jpg) | Unknown | unknown | No restrictions |
 
+### Klondike Bound cut-scenes (`assets/klondike/scenes/`)
+
+The short cut-scenes between places pan slowly across photographs (and one bird's-eye
+view) of the 1880s-1900s. `tools/make_klondike_scenes.py` crops each, prints it in the
+same sepia as the maps and portraits, and saves it at the size it is shown;
+`tools/klondike_scenes.json` has each crop box and source. The three Rocky Mountain views
+are from the Rijksmuseum (CC0), marked "1903" on their cards; the railway they show was
+built in the 1880s.
+
+| File | Picture | By | Date | Licence |
+| --- | --- | --- | --- | --- |
+| `bennett_boats.jpg` | [Boats, scows and tent city along the shores of Bennett Lake, 1898 (...](https://commons.wikimedia.org/wiki/File:Boats,_scows_and_tent_city_along_the_shores_of_Bennett_Lake,_1898_(AL%2BCA_1441).jpg) | H. J. Goetzman | 1898 | Public domain |
+| `bennett_lake.jpg` | [Bennett, British Columbia, May 1, 1899 - DPLA - 7d796eda0dee3ca4360...](https://commons.wikimedia.org/wiki/File:Bennett,_British_Columbia,_May_1,_1899_-_DPLA_-_7d796eda0dee3ca4360d870e2dab235b.jpg) | Arthur C. Pillsbury | May 1, 1899 | Public domain |
+| `bow_valley.jpg` | [Gezicht over Bow valley in Alberta Bow Valley from Banff Springs Ho...](https://commons.wikimedia.org/wiki/File:Gezicht_over_Bow_valley_in_Alberta_Bow_Valley_from_Banff_Springs_Hotel_on_the_Canadian_Pacific_Railway_(titel_op_object),_RP-F-F16115-A.jpg) | Wm. Notman & Son (Rijksmuseum) | ca. 1903 | CC0 |
+| `cpr_train.jpg` | [C.P.R. Train 167 Crossing Bridge over Nipigon River](https://commons.wikimedia.org/wiki/File:C.P.R._Train_167_Crossing_Bridge_over_Nipigon_River.jpg) | John F. Cooke | 1885 | Public domain |
+| `dawson_front.jpg` | [1st Ave. and 2nd St. in Dawson City, Yukon, ca. 1899 - DPLA - ce845...](https://commons.wikimedia.org/wiki/File:1st_Ave._and_2nd_St._in_Dawson_City,_Yukon,_ca._1899_-_DPLA_-_ce845f84649e9fa27995ca012ba62d52.jpg) | Arthur C. Pillsbury | ca. 1899 | Public domain |
+| `dawson_landing.jpg` | [Waterfront showing scows tied up to boat landing, Dawson, Yukon Ter...](https://commons.wikimedia.org/wiki/File:Waterfront_showing_scows_tied_up_to_boat_landing,_Dawson,_Yukon_Territory,_circa_1898_(AL%2BCA_1446).jpg) | H. J. Goetzman | ca. 1898 | Public domain |
+| `golden_stairs.jpg` | [Miners climb Chilkoot](https://commons.wikimedia.org/wiki/File:Miners_climb_Chilkoot.jpg) | Eric A. Hegg | 1898 | Public domain |
+| `illecillewaet.jpg` | [Illicilliwaet Valley en de loop van de Canadian Pacific Railway gei...](https://commons.wikimedia.org/wiki/File:Illicilliwaet_Valley_en_de_loop_van_de_Canadian_Pacific_Railway_geizen_vanaf_Mount_Abbot_Glacier_Illicilliwaet_Valley_from_Mt._Abbot_Glacier_(titel_op_object),_RP-F-F16127-B.jpg) | unknown (Rijksmuseum) | ca. 1903 | CC0 |
+| `skagway_broadway.jpg` | [Broadway, Skagway, Alaska, May 20, 1898 (HEGG 223)](https://commons.wikimedia.org/wiki/File:Broadway,_Skagway,_Alaska,_May_20,_1898_(HEGG_223).jpeg) | Eric A. Hegg | 1898 | Public domain |
+| `skagway_waterfront.jpg` | [Aerial view of Skagway waterfront, Alaska, ca. 1899 - DPLA - b25e7c...](https://commons.wikimedia.org/wiki/File:Aerial_view_of_Skagway_waterfront,_Alaska,_ca._1899_-_DPLA_-_b25e7c6e8c12bbfa46d4567b337eb296.jpg) | Arthur C. Pillsbury | ca. 1899 | Public domain |
+| `the_loop.jpg` | [The Loop met de Canadian Pacific Railway in British Columbia The Lo...](https://commons.wikimedia.org/wiki/File:The_Loop_met_de_Canadian_Pacific_Railway_in_British_Columbia_The_Loop-Glacier_British_Columbia_(titel_op_object),_RP-F-F16127-A.jpg) | unknown (Rijksmuseum) | ca. 1903 | CC0 |
+| `the_scales.jpg` | [PSM V55 D025 Prospectors climbing chilkoot pass 1898](https://commons.wikimedia.org/wiki/File:PSM_V55_D025_Prospectors_climbing_chilkoot_pass_1898.png) | unknown (Popular Science Monthly, 1899) | 1898 | Public domain |
+| `whipsawing.jpg` | [Whipsawing lumber in the snow to build boats at Lake Bennett, Briti...](https://commons.wikimedia.org/wiki/File:Whipsawing_lumber_in_the_snow_to_build_boats_at_Lake_Bennett,_British_Columbia_(CURTIS_553).jpeg) | Asahel Curtis | ca. 1898 | Public domain |
+| `winnipeg_view.jpg` | [Bird’s Eye View of Saint Boniface, Manitoba (1880) (2229269685)](https://commons.wikimedia.org/wiki/File:Bird%E2%80%99s_Eye_View_of_Saint_Boniface,_Manitoba_(1880)_(2229269685).jpg) | Thaddeus Mortimer Fowler | 1880 | Public domain |

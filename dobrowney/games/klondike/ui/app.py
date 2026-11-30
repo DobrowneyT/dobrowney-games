@@ -6,9 +6,10 @@ from pathlib import Path
 
 import pygame
 
-from .. import engine, sounds, state
+from .. import cutscenes, engine, sounds, state
 from ..engine import Message
 from . import pictures, screens
+from .cutscene import CutsceneScreen
 from .grave import GravePopup
 from dobrowney.core import audio
 from dobrowney.core import settings_screen
@@ -67,6 +68,7 @@ class App:
         self.popups: list[Popup] = []
         self.map_whole = False          # the journey map: whole journey or a close-up
         self.prefer_map = False         # while travelling: the map instead of the scene
+        self.fast_scenes = False        # tests: cut-scenes end at once
         self._voiced = None             # the pop-up whose words are being spoken
         self.running = True
         self.screen: screens.Screen = screens.TitleScreen(self)
@@ -125,8 +127,20 @@ class App:
         self.save()
         played = before is not None and self.play_sounds(before)
         # a decision always comes last, after the news that led to it
-        self.show([m for m in msgs if not m.choices] + [m for m in msgs if m.choices],
-                  pop=not played)
+        msgs = [m for m in msgs if not m.choices] + [m for m in msgs if m.choices]
+        scene = cutscenes.due(self.game) if self.game else None
+        if scene:                                   # a cut-scene first, then the news
+            self.game.scenes.append(scene.key)
+            self.save()
+            self.set_screen(CutsceneScreen(self, scene, lambda: self.after_scene(msgs)))
+            return
+        self.show(msgs, pop=not played)
+        self.screen.layout()
+        self.check_over()
+
+    def after_scene(self, msgs: list[Message]) -> None:
+        self.set_screen(screens.JourneyScreen(self))
+        self.show(msgs)
         self.screen.layout()
         self.check_over()
 
