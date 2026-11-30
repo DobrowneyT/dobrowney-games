@@ -156,6 +156,10 @@ Ask these when the owner is around; don't guess.
   many stops?
 - **#13 Dawson ending** (umbrella): the claim (#35) is ready; **#36 wages** and **#37 business**
   need the owner to pick the jobs / businesses and whether each gets its own mini-game.
+- **#40 downloads/executables**: which systems, one download or one per game, when to
+  publish, unsigned apps OK?
+- **#43 portraits follow-up**: the owner is looking for a more game-like look; search other
+  archives for a Métis woman, older faces and a young Martha Black?
 - **#18–#24 new games**: each needs a one-page design (`docs/<id>-design.md`: goal,
   what the kid learns, main screens, the first playable slice) agreed with the owner before
   code. Ask which game comes next.
