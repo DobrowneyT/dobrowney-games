@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 
 from .cutscenes import SCENES
+from .professions import COMPANIONS
 from .people import PEOPLE
 
 # the only Piper voices allowed: their recordings are public domain or CC0 (checked on
@@ -66,6 +67,13 @@ VOICES: dict[str, tuple[str, float, float]] = {
     "cat_seller": ("en_US-john-medium", 0.92, 2),
     # the cut-scenes' narrator
     "narrator": ("en_US-ljspeech-medium", 1.1, 0),
+    # companions waiting in towns (professions.COMPANIONS)
+    "mabel": ("en_US-kathleen-medium", 1.0, 0.5),
+    "louis": ("en_US-joe-medium", 1.02, 0.8),
+    "nils": ("en_US-norman-medium", 1.12, -1),
+    "baptiste": ("en_US-bryce-medium", 1.04, 0.5),
+    "hattie": ("en_US-kristin-medium", 0.98, 1.5),
+    "dr_price": ("en_GB-cori-high", 1.06, -1),
 }
 
 # lines of dialogue in pop-ups: id -> (speaker, words)
@@ -77,6 +85,8 @@ LINES: dict[str, tuple[str, str]] = {
 }
 # the cut-scenes, told by the narrator: "scene_<key>"
 LINES.update({f"scene_{k}": ("narrator", s.words) for k, s in SCENES.items()})
+# companions asking to come along: "companion_<key>"
+LINES.update({f"companion_{k}": (k, c.says) for k, c in COMPANIONS.items()})
 
 
 def clip(speaker: str, words: str) -> str:

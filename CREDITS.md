@@ -77,8 +77,8 @@ there says which part of each recording is used).
 
 ### Klondike Bound voices (`assets/klondike/voices/`)
 
-The people's words (`people.py`, `says`), a few lines in pop-ups and the cut-scenes'
-narrator (`cutscenes.py`) are spoken. The clips
+The people's words (`people.py`, `says`), a few lines in pop-ups, the companions who
+ask to join (`professions.py`) and the cut-scenes' narrator (`cutscenes.py`) are spoken. The clips
 are made by `tools/make_klondike_voices.py` with [Piper](https://github.com/OHF-Voice/piper1-gpl)
 text-to-speech (GPL; a tool used to make the clips, not part of the games), each voice a
 little slower or faster, higher or lower (`voices.py`). Only voices whose recordings are

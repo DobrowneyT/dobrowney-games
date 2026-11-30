@@ -21,6 +21,11 @@ class Person:
     health: int = 100          # 0..100; 0 means they died
     sick: bool = False
     portrait: str = ""         # portraits.py: a picture from party/
+    profession: str = ""       # professions.py (its perk helps the party)
+    age: str = "grown-up"      # "young", "grown-up", "older"
+    gender: str = ""           # "woman", "man"
+    hometown: str = ""
+    companion: str = ""        # met on the way: professions.COMPANIONS key
 
     @property
     def alive(self) -> bool:
@@ -118,18 +123,28 @@ class Game:
         return cls(**d)
 
 
-def new_game(names: list[str], pictures: list[str] | None = None) -> Game:
-    """A new journey for 2 to 5 travellers; the first is the diary keeper."""
-    from . import portraits
+def new_game(names: list[str], pictures: list[str] | None = None,
+             details: list[dict] | None = None) -> Game:
+    """A new journey for 2 to 5 travellers; the first is the diary keeper. `details`:
+    each traveller's profession, age, gender and hometown (professions.py)."""
+    from . import portraits, professions
     if not world.MIN_PARTY <= len(names) <= world.MAX_PARTY:
         raise ValueError(f"a party has {world.MIN_PARTY} to {world.MAX_PARTY} travellers")
     names = [n.strip() or f"Traveller {i + 1}" for i, n in enumerate(names)]
     pictures = pictures or portraits.default_party(len(names))
-    g = Game(party=[Person(n, portrait=pic) for n, pic in zip(names, pictures)],
-             money=world.start_money(len(names)))
+    details = details or [{} for _ in names]
+    keep = ("profession", "age", "gender", "hometown")
+    party = [Person(n, portrait=pic, **{k: d[k] for k in keep if k in d})
+             for n, pic, d in zip(names, pictures, details)]
+    g = Game(party=party, money=professions.start_money(details))
     g.supplies["ammo"] = world.BULLETS_EACH * len(names)
+
+    def who(p: Person) -> str:
+        bits = [professions.PROFESSIONS[p.profession].name.lower()] if p.profession else []
+        bits += [f"from {p.hometown}"] if p.hometown else []
+        return p.name + (f" ({', '.join(bits)})" if bits else "")
     g.write(f"We are in Winnipeg. Gold has been found in the Klondike, and we are "
-            f"going! Our party: {', '.join(names)}. We have ${g.money:,.0f}.")
+            f"going! Our party: {', '.join(who(p) for p in party)}. We have ${g.money:,.0f}.")
     return g
 
 

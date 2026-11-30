@@ -32,6 +32,23 @@ def default_party(n: int) -> list[str]:
     return [mixed[i % len(mixed)] for i in range(n)]
 
 
+def parts(pic: str) -> tuple[str, str, int]:
+    """'party/woman-grown-up-2' -> ('woman', 'grown-up', 2)."""
+    gender, rest = pic.removeprefix("party/").split("-", 1)
+    age, n = rest.rsplit("-", 1)
+    return gender, age, int(n)
+
+
+def in_set(gender: str, age: str, n: int = 1) -> str:
+    return f"party/{gender}-{age}-{(n - 1) % PER_SET + 1}"
+
+
+def step_in_set(current: str, by: int) -> str:
+    """The next picture of the same gender and age."""
+    gender, age, n = parts(current)
+    return in_set(gender, age, n + by)
+
+
 def step(current: str, by: int) -> str:
     i = PARTY.index(current) if current in PARTY else 0
     return PARTY[(i + by) % len(PARTY)]

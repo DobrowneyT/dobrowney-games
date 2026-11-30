@@ -8,7 +8,7 @@ os.environ["SDL_AUDIODRIVER"] = "dummy"
 import pygame  # noqa: E402
 import pytest  # noqa: E402
 
-from dobrowney.games.klondike import autoplay, engine, state  # noqa: E402
+from dobrowney.games.klondike import autoplay, engine, state, voices  # noqa: E402
 from dobrowney.games.klondike.ui import screens  # noqa: E402
 from dobrowney.games.klondike.ui.app import App  # noqa: E402
 from dobrowney.games.klondike.ui.cutscene import CutsceneScreen  # noqa: E402
@@ -667,11 +667,67 @@ def test_choose_your_travellers_pictures(app):
     before = list(s.pics)
     click(app, "pic>:1")
     click(app, "pic<:0")
-    assert s.pics[1] == portraits.step(before[1], 1) and s.pics[0] == portraits.step(before[0], -1)
+    assert s.pics[1] == portraits.step_in_set(before[1], 1)
+    assert s.pics[0] == portraits.step_in_set(before[0], -1)
     for f, name in zip(s.fields, ["Ada", "Ben", "Cora"]):
         f.value = name
     click(app, "start")
     assert [p.portrait for p in app.game.party] == s.pics
+
+
+def test_create_travellers_with_professions(app):
+    from dobrowney.games.klondike import professions, portraits
+    click(app, "new")
+    s = app.screen
+    click(app, "job:0")                                  # Profession? -> Carpenter
+    assert s.details[0]["profession"] == "carpenter"
+    assert s.button("job:0").label == "Carpenter"
+    click(app, "gender:1")
+    click(app, "age:1")
+    gender, age, _ = portraits.parts(s.pics[1])
+    assert (gender, age) == (s.details[1]["gender"], s.details[1]["age"])
+    click(app, "home:2")
+    assert s.details[2]["hometown"] == professions.HOMETOWNS[1]
+    click(app, "make:2")
+    assert s.fields[2].value and s.details[2]["profession"] in professions.PROFESSIONS
+    s.fields[0].value, s.fields[1].value = "Ada", "Ben"
+    app.draw()
+    click(app, "start")
+    g = app.game
+    assert g.party[0].profession == "carpenter" and g.party[2].name == s.fields[2].value
+    assert g.money == professions.start_money(s.details)
+
+
+def test_make_them_all_for_me(app):
+    click(app, "new")
+    click(app, "add")
+    click(app, "make_all")
+    s = app.screen
+    assert all(f.value for f in s.fields) and len({f.value for f in s.fields}) == 4
+    click(app, "start")
+    assert all(p.profession for p in app.game.party)
+
+
+def test_a_companion_joins_from_the_talk_screen_and_stays_behind_later(app):
+    start(app)
+    g = app.game
+    g.place, g.visited = "vancouver", ["winnipeg", "vancouver"]
+    app.set_screen(screens.JourneyScreen(app))
+    click(app, "talk")
+    click(app, "talk:mabel")
+    assert voices.line("companion_mabel") in app.audio.spoken
+    app.draw()
+    click(app, "join:mabel")
+    while app.popups:
+        click(app, "popup:0")
+    assert g.party[-1].name == "Mabel Quinn"
+    assert "talk:mabel" not in {b.key for b in app.screen.buttons}
+    click(app, "talk:Mabel Quinn")
+    app.draw()
+    click(app, "part:Mabel Quinn")
+    while app.popups:
+        click(app, "popup:0")
+    assert len(g.party) == 3
 
 
 def test_people_and_the_mounties_have_faces(app):

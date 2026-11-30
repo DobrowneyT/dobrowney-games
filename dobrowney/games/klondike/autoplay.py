@@ -62,9 +62,9 @@ def outfit_for(route: str, party: int) -> dict:
 
 def play(route: str, seed: int, plan: str = "wages", packers: bool = True,
          outfit: dict | None = None, max_steps: int = 5000, party: int = 3,
-         prospect: int = 12) -> Game:
+         prospect: int = 12, jobs: list[str] | None = None) -> Game:
     rng = random.Random(seed)
-    g = new_game(NAMES[:party])
+    g = new_game(NAMES[:party], details=[{"profession": j} for j in jobs] if jobs else None)
     engine.checkout(g, outfit or outfit_for(route, party))
     stops = ["winnipeg"] + ROUTE_PLANS[route]
     for _ in range(max_steps):

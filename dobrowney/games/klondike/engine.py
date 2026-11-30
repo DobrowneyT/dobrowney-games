@@ -13,9 +13,9 @@ from datetime import timedelta
 
 from dobrowney.core import fishing, hunting
 
-from . import events, goldfields, portraits, voices, world
+from . import events, goldfields, portraits, professions, voices, world
 from .people import PEOPLE, people_at
-from .state import FOOD_PER_DAY, Game, Grave
+from .state import FOOD_PER_DAY, Game, Grave, Person
 
 PACE_FACTOR = {"slow": 0.7, "steady": 1.0, "grueling": 1.3}
 PILOT_PRICE = 25
@@ -110,9 +110,15 @@ def fare(g: Game, leg: world.Leg) -> float:
     return round(world.FARE_PER_PERSON[leg.mode] * leg.km * len(g.living), 2)
 
 
+PACKER_CARRIES = 1.25           # a packer shows everyone how to carry more
+BANKER_CARRIES = 0.5
+
+
 def carry_capacity(g: Game) -> float:
-    able = sum(1 for p in g.living if p.health >= 30 and not p.sick)
-    return able * world.PERSON_CARRIES + g.supplies["horses"] * world.HORSE_CARRIES
+    able = sum(BANKER_CARRIES if p.profession == "banker" else 1
+               for p in g.living if p.health >= 30 and not p.sick)
+    each = world.PERSON_CARRIES * (PACKER_CARRIES if professions.has(g, "packer") else 1)
+    return able * each + g.supplies["horses"] * world.HORSE_CARRIES
 
 
 def trips(g: Game) -> int:
@@ -123,6 +129,15 @@ def trips(g: Game) -> int:
     if cap <= 0:
         return 99
     return max(1, math.ceil(g.load_lb() / cap))
+
+
+def food_factor(g: Game) -> float:
+    """A cook makes the food go further."""
+    return 0.9 if professions.has(g, "cook") else 1.0
+
+
+def hunter_extra(g: Game, lb: int) -> int:
+    return int(lb * (HUNTER_BONUS - 1) * 0.6) if professions.has(g, "hunter") else 0
 
 
 def mode_now(g: Game, leg: world.Leg) -> str | None:
@@ -315,7 +330,7 @@ def pass_day(g: Game, rng: random.Random, activity: str, leg: world.Leg | None =
     """One day goes by: eat, get healthier or weaker, maybe lose a horse."""
     msgs = []
     living = g.living
-    need = FOOD_PER_DAY[g.rations] * len(living)
+    need = FOOD_PER_DAY[g.rations] * len(living) * food_factor(g)
     starving = g.supplies["food"] < need
     g.supplies["food"] = max(0, int(round(g.supplies["food"] - need)))
     if starving and not g.flag("told_no_food"):
@@ -325,8 +340,10 @@ def pass_day(g: Game, rng: random.Random, activity: str, leg: world.Leg | None =
     if not starving and "told_no_food" in g.flags:
         g.flags.remove("told_no_food")
     g.days_since_fresh += 1
+    doctor = professions.has(g, "doctor")
     if g.days_since_fresh > SCURVY_AFTER and g.supplies["medicine"] > 0:
-        g.supplies["medicine"] -= 1
+        if not doctor or rng.random() < 0.5:            # a doctor makes it last twice as long
+            g.supplies["medicine"] -= 1
         g.days_since_fresh = SCURVY_AFTER // 2
         g.write("We are tired and our gums are sore: the start of scurvy. We used a "
                 "medicine kit's lime juice.")
@@ -338,10 +355,11 @@ def pass_day(g: Game, rng: random.Random, activity: str, leg: world.Leg | None =
             d = -8
         if activity == "foot":
             d += {"slow": 0, "steady": -1, "grueling": -3}[g.pace]
+            d -= 1 if p.profession == "banker" else 0         # not used to walking
         elif activity == "boat":
             d += -1 if g.pace == "grueling" else 0
         elif activity == "rest":
-            d += 3
+            d += 3 + (1 if p.age == "young" else 0)          # the young bounce back
         elif activity == "camp":
             d += 1
         if winter and activity in ("foot", "boat", "rest"):
@@ -356,9 +374,11 @@ def pass_day(g: Game, rng: random.Random, activity: str, leg: world.Leg | None =
             chance = 0.25 if activity in ("rest", "camp") else 0.12
             if g.supplies["medicine"]:
                 chance += 0.15
+            if doctor:
+                chance += 0.2
             if rng.random() < chance:
                 p.sick = False
-                if g.supplies["medicine"]:
+                if g.supplies["medicine"] and (not doctor or rng.random() < 0.5):
                     g.supplies["medicine"] -= 1
                 g.write(f"{p.name} is feeling better.")
         p.health = max(0, min(100, p.health + d))
@@ -433,6 +453,10 @@ def arrive(g: Game, rng: random.Random) -> list[Message]:
     g.place, g.leg, g.km_done = p.key, None, 0.0
     if p.key not in g.visited:
         g.visited.append(p.key)
+        reporter = next((t for t in g.living if t.profession == "reporter"), None)
+        if reporter:
+            g.write(f"{reporter.name} wrote a story about {p.name} to send to a newspaper "
+                    "back home.")
     if "packers" in g.flags and p.key == "bennett":
         g.flags.remove("packers")
     g.write(f"Arrived at {p.name}.")
@@ -499,11 +523,13 @@ def actions(g: Game) -> list[Action]:
     acts = []
     if p.price_factor:
         acts.append(Action("shop", "Visit the store"))
-    if people_at(p.key):
+    if people_at(p.key) or professions.companions_at(p.key) or any(t.companion for t in g.living):
         acts.append(Action("talk", "Talk to people"))
     if world.can_build_boat(p.key) and not g.boat:
-        acts.append(Action("build", f"Build a boat ({world.BOAT_BUILD_DAYS[0]} to "
-                                    f"{world.BOAT_BUILD_DAYS[1]} days)",
+        lo, hi = world.BOAT_BUILD_DAYS
+        if professions.has(g, "carpenter"):
+            lo, hi = math.ceil(lo / 2), math.ceil(hi / 2)
+        acts.append(Action("build", f"Build a boat ({lo} to {hi} days)",
                            g.supplies["tools"] > 0, "You need tools."))
     if p.sells_boats and not g.boat:
         acts.append(Action("buy_boat", f"Buy a boat (${world.BOAT_PRICE:.0f})",
@@ -549,6 +575,8 @@ def do(g: Game, key: str, rng: random.Random) -> list[Message]:
     if key == "build":
         msgs = []
         days = rng.randint(*world.BOAT_BUILD_DAYS)
+        if professions.has(g, "carpenter"):
+            days = math.ceil(days / 2)                     # a carpenter knows how
         for _ in range(days):
             msgs += pass_day(g, rng, "rest")
             if g.over:
@@ -588,6 +616,8 @@ def hunt(g: Game, rng: random.Random) -> list[Message]:
     lb = rng.randint(0, 60 if summer else 35)
     if g.flag("dog"):
         lb = int(lb * 1.5)
+    if professions.has(g, "hunter"):
+        lb = int(lb * HUNTER_BONUS)
     msgs = pass_day(g, rng, "rest")
     if g.over:
         return msgs
@@ -602,6 +632,7 @@ def hunt(g: Game, rng: random.Random) -> list[Message]:
 
 
 CARRY_PER_HUNTER = 100          # lb of meat each healthy traveller can carry back
+HUNTER_BONUS = 1.4              # a hunter in the party: more food from a day of hunting
 FRIGHT_HEALTH = 8
 
 
@@ -640,10 +671,13 @@ def hunted(g: Game, rng: random.Random, r: hunting.Result) -> list[Message]:
     msgs = pass_day(g, rng, "rest")
     if g.over:
         return msgs
-    g.supplies["food"] += r.carried_lb
+    extra = hunter_extra(g, r.carried_lb)
+    g.supplies["food"] += r.carried_lb + extra
     if r.carried_lb:
         g.days_since_fresh = 0
         text = f"We went hunting and got {r.words()}. We carried {r.carried_lb} lb of meat back to camp."
+        if extra:
+            text += f" Our hunter dried and smoked it so well that we have {extra} lb more."
     else:
         text = "We went hunting but came back with nothing."
     if r.wasted_lb and not r.fright:
@@ -723,10 +757,13 @@ def fished(g: Game, rng: random.Random, r: fishing.Result) -> list[Message]:
     msgs = pass_day(g, rng, "rest")
     if g.over:
         return msgs
-    g.supplies["food"] += r.carried_lb
+    extra = hunter_extra(g, r.carried_lb)
+    g.supplies["food"] += r.carried_lb + extra
     if r.carried_lb:
         g.days_since_fresh = 0                        # fresh food: no scurvy
         text = f"We went fishing and caught {r.words()}: {r.carried_lb} lb of fresh fish."
+        if extra:
+            text += f" Our hunter smoked it so well that we have {extra} lb more."
     else:
         text = "We fished all day but nothing would bite."
     if r.wasted_lb:
@@ -743,6 +780,60 @@ def talk(g: Game, key: str) -> str:
         g.stories.append(key)
         g.write(f"We met {p.name}, {p.who}. Their story is in the back of this diary.")
     return p.story
+
+
+# ---- companions who join in towns (#31) -------------------------------------------------
+def can_recruit(g: Game, key: str) -> str:
+    c = professions.COMPANIONS[key]
+    if g.place != c.place:
+        return "They aren't here."
+    if any(p.companion == key for p in g.party):
+        return "They already came with you."
+    if len(g.living) >= world.MAX_PARTY:
+        return f"Your party is full ({world.MAX_PARTY} travellers)."
+    if c.asks == "money" and g.money < c.amount:
+        return f"They want ${c.amount}, and you don't have enough."
+    if c.asks == "food" and g.supplies["food"] < c.amount:
+        return f"They want {c.amount} lb of food, and you don't have enough."
+    return ""
+
+
+def recruit(g: Game, key: str) -> list[Message]:
+    why = can_recruit(g, key)
+    if why:
+        raise Refused(why)
+    c = professions.COMPANIONS[key]
+    if c.asks == "money":
+        g.money = round(g.money - c.amount, 2)
+    else:
+        g.supplies["food"] -= c.amount
+    g.party.append(Person(c.name, portrait=c.portrait, profession=c.profession, age=c.age,
+                          gender=c.gender, hometown=c.hometown, companion=key))
+    job = professions.PROFESSIONS[c.profession]
+    g.write(f"{c.name}, a {job.name.lower()} from {c.hometown}, joined our party at "
+            f"{world.PLACES[c.place].name} for {professions.price(c)}.")
+    return [Message("Welcome!", f"{c.name} joins your party. A {job.name.lower()}: "
+                    f"{job.perk}.", portrait=c.portrait)]
+
+
+def can_part(g: Game, name: str) -> str:
+    p = next((p for p in g.living if p.name == name), None)
+    if p is None or not p.companion:
+        return "Only companions who joined on the way can be left behind."
+    if g.place is None:
+        return "Not out here: wait until you reach a town."
+    return ""
+
+
+def part(g: Game, name: str) -> list[Message]:
+    why = can_part(g, name)
+    if why:
+        raise Refused(why)
+    p = next(p for p in g.living if p.name == name)
+    g.party.remove(p)
+    where = world.PLACES[g.place].name
+    g.write(f"We said goodbye to {name} at {where}. Good luck, friend!")
+    return [Message("Goodbye", f"{name} stays at {where}. You wave goodbye.")]
 
 
 def camp_until(g: Game):
@@ -843,6 +934,8 @@ def _rapids(g: Game, choice: str, rng: random.Random) -> list[Message]:
         return msgs + [Message("Safe!", "It took a lot of work, but you and your "
                                "outfit are past the rapids.")]
     r = rng.random()
+    if professions.has(g, "riverman"):
+        r = r * 0.4                                   # a riverman reads the water
     if r < 0.65:
         g.write(f"We ran {name} ourselves, and made it!")
         return [Message("Whoosh!", "The boat flies through the rapids. You made it!")]
@@ -904,6 +997,8 @@ def finish(g: Game, plan: str, rng: random.Random) -> list[Message]:
         food_money = round(g.supplies["food"] * dawson_food_price(g), 2)
         g.supplies["food"] = 0
         shop = rng.randint(500, 3000) * max(strength, 0.3)
+        if professions.has(g, "shopkeeper"):
+            shop *= 1.3
         g.money += food_money + shop
         text = (f"You sold your extra food for ${food_money:,.0f} and opened a "
                 f"bakery that earned ${shop:,.0f}. Selling to miners pays!")
@@ -971,8 +1066,9 @@ def score(g: Game) -> dict:
     wealth = round(g.money + g.gold)
     route = world.route_of(g.visited)
     bonus = world.ROUTES[route][1] if route else 1.0
-    base = wealth + 300 * len(g.living) + 100 * len(g.stories)
-    total = round(base * bonus) if g.over == "won" else 100 * len(g.stories)
+    per_story = 150 if any(p.profession == "reporter" for p in g.party) else 100
+    base = wealth + 300 * len(g.living) + per_story * len(g.stories)
+    total = round(base * bonus) if g.over == "won" else per_story * len(g.stories)
     if g.over != "won":
         title = "You didn't reach the gold fields, but you collected stories."
     elif wealth >= 6000:

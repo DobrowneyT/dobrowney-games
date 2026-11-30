@@ -1,12 +1,13 @@
 """The game's screens. Each builds its buttons in layout() and draws itself."""
 from __future__ import annotations
 
+import random
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pygame
 
-from .. import engine, portraits, sounds, voices, world
+from .. import engine, portraits, professions, sounds, voices, world
 from . import pictures
 from ..people import people_at
 from ..state import FOOD_PER_DAY, PACES, RATIONS, diary_text, new_game
@@ -89,8 +90,12 @@ class TitleScreen(Screen):
 
 # ---- party names -------------------------------------------------------------------
 class NamesScreen(Screen):
-    """Who is going: 2 to 5 travellers (3 to start with)."""
-    FIELD_Y, STEP = 200, 58
+    """Who is going: 2 to 5 travellers (3 to start with). Each gets a card: picture, name,
+    profession (a perk for the party), age, gender and hometown."""
+    FIELD_Y, STEP = 196, 62
+    COLS = {"pic<": (40, 28), "pic": (72, 42), "pic>": (118, 28), "name": (154, 220),
+            "job": (384, 210), "age": (602, 116), "gender": (726, 96), "home": (830, 214),
+            "dice": (1052, 190)}
 
     def music(self):
         return "title"
@@ -99,19 +104,26 @@ class NamesScreen(Screen):
         super().__init__(app)
         self.fields: list[w.TextField] = []
         self.pics: list[str] = []           # each traveller's picture (portraits.PARTY)
+        self.details: list[dict] = []       # profession, age, gender, hometown
+        self.rng = random.Random()
         for _ in range(world.PARTY_SIZE):
             self.add()
         self.fields[0].focus = True
 
     def field_rect(self, i: int) -> pygame.Rect:
-        return pygame.Rect(W // 2 - 180, self.FIELD_Y + i * self.STEP, 360, 44)
+        x, wd = self.COLS["name"]
+        return pygame.Rect(x, self.FIELD_Y + i * self.STEP, wd, 44)
 
     def add(self):
         if len(self.fields) < world.MAX_PARTY:
             for f in self.fields:
                 f.focus = False
             self.fields.append(w.TextField(self.field_rect(len(self.fields))))
-            self.pics.append(portraits.default_party(len(self.fields))[-1])
+            pic = portraits.default_party(len(self.fields))[-1]
+            gender, age, _ = portraits.parts(pic)
+            self.pics.append(pic)
+            self.details.append({"profession": "", "age": age, "gender": gender,
+                                 "hometown": "Winnipeg"})
             self.fields[-1].focus = True
             self.layout()
 
@@ -119,34 +131,77 @@ class NamesScreen(Screen):
         if len(self.fields) > world.MIN_PARTY:
             self.fields.pop()
             self.pics.pop()
+            self.details.pop()
             if not any(f.focus for f in self.fields):
                 self.fields[-1].focus = True
             self.layout()
 
+    def cycle(self, i: int, what: str):
+        d = self.details[i]
+        options = {"profession": [""] + list(professions.PROFESSIONS),
+                   "age": list(professions.AGE_NAMES), "gender": list(professions.GENDER_NAMES),
+                   "hometown": professions.HOMETOWNS}[what]
+        d[what] = options[(options.index(d[what]) + 1) % len(options)] if d[what] in options \
+            else options[0]
+        if what in ("age", "gender"):                    # a picture to match
+            _, _, n = portraits.parts(self.pics[i])
+            self.pics[i] = portraits.in_set(d["gender"], d["age"], n)
+        self.layout()
+
+    def make(self, i: int):
+        """'Make one for me': a whole traveller at random."""
+        taken = [f.value for j, f in enumerate(self.fields) if j != i]
+        t = professions.random_traveller(self.rng, taken)
+        self.fields[i].value = t.pop("name")
+        self.pics[i] = t.pop("portrait")
+        self.details[i] = t
+        self.layout()
+
+    def make_all(self):
+        for i in range(len(self.fields)):
+            self.make(i)
+
     def layout(self):
         n = len(self.fields)
-        y = self.FIELD_Y + world.MAX_PARTY * self.STEP + 6
+        y = self.FIELD_Y + world.MAX_PARTY * self.STEP + 72
         self.buttons = [
-            w.Button((W // 2 - 230, y, 225, 44), "Add a traveller",
+            w.Button((W // 2 - 345, y, 220, 44), "Add a traveller",
                      self.add if n < world.MAX_PARTY else None, size=18, key="add"),
-            w.Button((W // 2 + 5, y, 225, 44), "Remove the last",
+            w.Button((W // 2 - 115, y, 220, 44), "Remove the last",
                      self.remove if n > world.MIN_PARTY else None, size=18, key="remove"),
-            w.Button((W // 2 - 180, y + 76, 170, 50), "Back",
+            w.Button((W // 2 + 115, y, 230, 44), "Make them all for me", self.make_all,
+                     size=18, key="make_all"),
+            w.Button((W // 2 - 180, y + 58, 170, 48), "Back",
                      lambda: self.app.set_screen(TitleScreen(self.app)), key="back"),
-            w.Button((W // 2 + 10, y + 76, 170, 50), "Start!", self.start, size=22, key="start"),
+            w.Button((W // 2 + 10, y + 58, 170, 48), "Start!", self.start, size=22, key="start"),
         ]
-        for i in range(n):                  # change each traveller's picture
+        for i in range(n):
             fy = self.field_rect(i).y
-            self.buttons.append(w.Button((300, fy + 7, 30, 32), "<", lambda i=i: self.repic(i, -1),
-                                         size=17, key=f"pic<:{i}"))
-            self.buttons.append(w.Button((380, fy + 7, 30, 32), ">", lambda i=i: self.repic(i, 1),
-                                         size=17, key=f"pic>:{i}"))
+            d = self.details[i]
+            job = professions.PROFESSIONS.get(d["profession"])
+
+            def col(name, label, fn, key, size=16):
+                x, wd = self.COLS[name]
+                self.buttons.append(w.Button((x, fy, wd, 44), label, fn, size=size, key=key))
+            for name, by in (("pic<", -1), ("pic>", 1)):
+                x, wd = self.COLS[name]
+                self.buttons.append(w.Button((x, fy + 6, wd, 32), name[-1],
+                                             lambda i=i, by=by: self.repic(i, by), size=17,
+                                             key=f"{name}:{i}"))
+            col("job", job.name if job else "Profession?", lambda i=i: self.cycle(i, "profession"),
+                f"job:{i}")
+            col("age", professions.AGE_NAMES[d["age"]], lambda i=i: self.cycle(i, "age"), f"age:{i}")
+            col("gender", professions.GENDER_NAMES[d["gender"]],
+                lambda i=i: self.cycle(i, "gender"), f"gender:{i}")
+            col("home", d["hometown"], lambda i=i: self.cycle(i, "hometown"), f"home:{i}", 15)
+            col("dice", "Make for me", lambda i=i: self.make(i), f"make:{i}")
 
     def repic(self, i, by):
-        self.pics[i] = portraits.step(self.pics[i], by)
+        self.pics[i] = portraits.step_in_set(self.pics[i], by)
 
     def start(self):
-        self.app.game = new_game([f.value for f in self.fields], self.pics)
+        self.app.game = new_game([f.value for f in self.fields], self.pics,
+                                 [dict(d) for d in self.details])
         self.app.save()
         self.app.set_screen(ShopScreen(self.app))
         self.app.popup("Winnipeg, August 1897",
@@ -170,17 +225,31 @@ class NamesScreen(Screen):
 
     def draw(self, surf):
         background(surf)
-        w.text(surf, "Who is going to the Klondike?", (W // 2, 70), 36, bold=True, center=True)
-        w.text(surf, f"Type the names of {world.MIN_PARTY} to {world.MAX_PARTY} travellers. "
-               "The first one is you, the diary keeper.", (W // 2, 128), 20, w.MUTED,
+        w.text(surf, "Who is going to the Klondike?", (W // 2, 36), 34, bold=True, center=True)
+        w.text(surf, f"{world.MIN_PARTY} to {world.MAX_PARTY} travellers. The first one is you, "
+               "the diary keeper. Click a box to change it.", (W // 2, 88), 19, w.MUTED,
                center=True)
-        n = len(self.fields)
-        w.text(surf, f"{n} travellers: you start with ${world.start_money(n):,.0f} "
-               "(everyone brings their savings).", (W // 2, 160), 17, w.GOOD, center=True)
+        money = professions.start_money(self.details)
+        w.text(surf, f"You start with ${money:,.0f}: everyone brings their savings (a banker "
+               "brings a lot more).", (W // 2, 118), 17, w.GOOD, center=True)
+        for name, label in (("name", "Name"), ("job", "Profession"), ("age", "Age"),
+                            ("gender", ""), ("home", "Hometown")):
+            if label:
+                w.text(surf, label, (self.COLS[name][0] + 4, self.FIELD_Y - 26), 15, w.MUTED)
         for i, f in enumerate(self.fields):
-            w.text(surf, f"{i + 1}.", (f.rect.x - 34, f.rect.y + 8), 22)
-            pictures.framed(surf, self.pics[i], pygame.Rect(334, f.rect.y - 3, 42, 52))
+            w.text(surf, f"{i + 1}.", (12, f.rect.y + 10), 20)
+            x, wd = self.COLS["pic"]
+            pictures.framed(surf, self.pics[i], pygame.Rect(x, f.rect.y - 4, wd, 52))
             f.draw(surf)
+        perks = []
+        for d in self.details:
+            job = professions.PROFESSIONS.get(d["profession"])
+            if job and f"{job.name}: {job.perk}." not in perks:
+                perks.append(f"{job.name}: {job.perk}.")
+        text = " ".join(perks) if perks else ("Each profession helps the whole party: "
+                                              "click Profession? to choose one.")
+        top = self.FIELD_Y + world.MAX_PARTY * self.STEP - 4
+        w.text(surf, text, (40, top), 14, w.INK, width=W - 80, line_gap=2)
 
 
 # ---- the store -------------------------------------------------------------------------
@@ -508,51 +577,123 @@ class JourneyScreen(Screen):
 
 # ---- talking to people ------------------------------------------------------------------
 class TalkScreen(Screen):
+    """People in town: their stories, companions who'd like to come along, and saying
+    goodbye to a companion here."""
+
     def __init__(self, app):
         super().__init__(app)
-        self.people = people_at(self.g.place)
-        self.current = None
+        g = self.g
+        self.people = people_at(g.place)
+        self.waiting = [c for c in professions.companions_at(g.place)
+                        if not any(p.companion == c.key for p in g.party)]
+        self.current = None                # ("person", key) / ("companion", key) / ("ours", name)
 
-    def pick(self, key):
-        self.current = key
-        engine.talk(self.g, key)
-        self.app.save()
-        self.app.audio.say(voices.person_clip(key))       # they tell you themselves
+    def pick(self, kind, key):
+        self.current = (kind, key)
+        if kind == "person":
+            engine.talk(self.g, key)
+            self.app.save()
+            self.app.audio.say(voices.person_clip(key))       # they tell you themselves
+        elif kind == "companion":
+            self.app.audio.say(voices.line(f"companion_{key}"))
         self.layout()
 
+    def join(self, key):
+        self.run(engine.recruit, key)
+        self.waiting = [c for c in self.waiting if c.key != key]
+        self.current = None
+        self.layout()
+
+    def leave(self, name):
+        self.run(engine.part, name)
+        self.current = None
+        self.layout()
+
+    def run(self, fn, *args):
+        try:
+            msgs = fn(self.g, *args)
+        except engine.Refused as err:
+            self.app.popup("Not now", str(err))
+            return
+        self.app.after_turn(msgs)
+
+    def entries(self):
+        out = [("person", p.key, p.name) for p in self.people]
+        out += [("companion", c.key, f"{c.name} ({professions.PROFESSIONS[c.profession].name})")
+                for c in self.waiting]
+        out += [("ours", p.name, f"{p.name} (with you)") for p in self.g.living if p.companion]
+        return out
+
     def layout(self):
-        self.buttons = [w.Button((40, 120 + i * 60, 380, 50), p.name,
-                                 lambda k=p.key: self.pick(k), size=20, key=f"talk:{p.key}")
-                        for i, p in enumerate(self.people)]
+        self.buttons = [w.Button((40, 110 + i * 56, 440, 48), label,
+                                 lambda k=kind, x=key: self.pick(k, x), size=19,
+                                 key=f"talk:{key}")
+                        for i, (kind, key, label) in enumerate(self.entries())]
+        r = self.panel_rect()
+        if self.current and self.current[0] == "companion":
+            c = professions.COMPANIONS[self.current[1]]
+            why = engine.can_recruit(self.g, c.key)
+            self.buttons.append(w.Button((r.x + 24, r.bottom - 70, r.w - 48, 50),
+                                         f"Ask {c.name.split()[0]} to join ({professions.price(c)})",
+                                         lambda: self.join(c.key), enabled=not why, hint=why,
+                                         size=19, key=f"join:{c.key}"))
+        if self.current and self.current[0] == "ours":
+            name = self.current[1]
+            why = engine.can_part(self.g, name)
+            self.buttons.append(w.Button((r.x + 24, r.bottom - 70, r.w - 48, 50),
+                                         f"Leave {name} here", lambda: self.leave(name),
+                                         enabled=not why, hint=why, size=19,
+                                         key=f"part:{name}"))
         self.buttons.append(w.Button((40, H - 80, 200, 50), "Done",
                                      lambda: self.app.set_screen(JourneyScreen(self.app)),
                                      key="done"))
 
+    def panel_rect(self) -> pygame.Rect:
+        return pygame.Rect(520, 110, W - 560, H - 220)
+
     def draw(self, surf):
         background(surf)
         w.text(surf, f"People at {world.PLACES[self.g.place].name}", (40, 40), 32, bold=True)
-        for i, p in enumerate(self.people):
-            if p.key in self.g.stories:
-                w.text(surf, "story collected", (430, 136 + i * 60), 14, w.GOOD)
-        r = pygame.Rect(560, 110, W - 600, H - 220)
+        for i, (kind, key, _) in enumerate(self.entries()):
+            note = {"person": "story collected" if key in self.g.stories else "",
+                    "companion": "would like to come", "ours": ""}[kind]
+            if note:
+                w.text(surf, note, (40, 110 + i * 56 + 50), 13, w.GOOD)
+        r = self.panel_rect()
         w.panel(surf, r)
-        if self.current:
-            from ..people import PEOPLE
-            p = PEOPLE[self.current]
-            pictures.framed(surf, portraits.person(p.key), pygame.Rect(r.x + 24, r.y + 24, 128, 160))
-            tx = r.x + 172
-            y = r.y + 30 + w.text(surf, p.name, (tx, r.y + 30), 28, w.ACCENT, bold=True,
-                                  width=r.right - tx - 20)
-            w.text(surf, p.who + (" (a real person from history)" if p.real else ""),
-                   (tx, y + 6), 18, w.MUTED, width=r.right - tx - 20)
-            top = r.y + 204
-            y = top + w.text(surf, f"\u201c{p.says}\u201d", (r.x + 24, top), 22,
-                             width=r.w - 48, line_gap=8)
-            if p.note:
-                w.text(surf, p.note, (r.x + 24, y + 14), 17, w.MUTED, width=r.w - 48)
-        else:
+        tx = r.x + 172
+        if not self.current:
             w.text(surf, "Who would you like to talk to? Every story you hear goes in "
                    "the back of your diary.", (r.x + 24, r.y + 24), 22, w.MUTED, width=r.w - 48)
+            return
+        kind, key = self.current
+        if kind == "person":
+            from ..people import PEOPLE
+            p = PEOPLE[key]
+            pic, name, who, says, note = (portraits.person(p.key), p.name, p.who +
+                                          (" (a real person from history)" if p.real else ""),
+                                          p.says, p.note)
+        elif kind == "companion":
+            c = professions.COMPANIONS[key]
+            job = professions.PROFESSIONS[c.profession]
+            pic, name, who, says = c.portrait, c.name, f"a {job.name.lower()} from {c.hometown}", c.says
+            note = f"Perk: {job.perk}. They ask for {professions.price(c)}."
+        else:
+            t = next(p for p in self.g.living if p.name == key)
+            job = professions.PROFESSIONS.get(t.profession)
+            pic, name = t.portrait, t.name
+            who = f"a {job.name.lower()}, travelling with you" if job else "travelling with you"
+            says = "Are we stopping here? I'll stay if you want me to."
+            note = "If you leave them here, they stay in this town."
+        pictures.framed(surf, pic, pygame.Rect(r.x + 24, r.y + 24, 128, 160))
+        y = r.y + 30 + w.text(surf, name, (tx, r.y + 30), 28, w.ACCENT, bold=True,
+                              width=r.right - tx - 20)
+        w.text(surf, who, (tx, y + 6), 18, w.MUTED, width=r.right - tx - 20)
+        top = r.y + 204
+        y = top + w.text(surf, f"\u201c{says}\u201d", (r.x + 24, top), 22, width=r.w - 48,
+                         line_gap=8)
+        if note:
+            w.text(surf, note, (r.x + 24, y + 14), 17, w.MUTED, width=r.w - 48)
 
 
 # ---- the diary ---------------------------------------------------------------------------

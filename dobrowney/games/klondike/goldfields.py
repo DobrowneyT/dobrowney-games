@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from . import world
+from .professions import has
 from .state import FOOD_PER_DAY, Game
 
 SEASON_WEEKS = 12
@@ -276,13 +277,14 @@ class Report:
     died: list[str] | None = None
 
 
-def _food_week(g: Game) -> float:
-    return FOOD_PER_DAY[g.rations] * len(g.living)
+def _food_day(g: Game) -> float:
+    """Food the party eats in a day (less with a cook)."""
+    return FOOD_PER_DAY[g.rations] * len(g.living) * (0.9 if has(g, "cook") else 1.0)
 
 
 def _eat(g: Game, days: int) -> bool:
     """Eat for `days`; False if the food ran out."""
-    need = round(_food_week(g) * days)
+    need = round(_food_day(g) * days)
     if g.supplies["food"] >= need:
         g.supplies["food"] -= need
         return True
@@ -325,7 +327,8 @@ def dig_test(g: Game, cid: str, rng: random.Random) -> tuple[int, list[str]]:
     fed = _eat(g, 1)
     g.day += timedelta(days=1)
     died = _health(g, -2, 1, rng, fed, days=1)
-    sample = worth(g.mine["seed"], cid) * rng.uniform(0.5, 1.5)      # one pan can mislead
+    spread = 0.25 if has(g, "prospector") else 0.5                   # one pan can mislead
+    sample = worth(g.mine["seed"], cid) * rng.uniform(1 - spread, 1 + spread)
     return max(0, round(sample)), died
 
 
@@ -390,7 +393,7 @@ def food_trip(g: Game, rng: random.Random) -> Report:
 
 def _buy_food(g: Game) -> str:
     price = _town_price(g)
-    want = round(_food_week(g) * 7 * TOWN_WEEKS_OF_FOOD)
+    want = round(_food_day(g) * 7 * TOWN_WEEKS_OF_FOOD)
     lb = int(min(want, g.money // price))
     cost = round(lb * price, 2)
     g.money = round(g.money - cost, 2)
@@ -510,6 +513,8 @@ def week(g: Game, action: str, rng: random.Random) -> list[Report]:
         yards = round(yards * share)
         m["dump"] = max(0.0, m["dump"] - yards)
         gold = round(yards * cents * rng.uniform(0.85, 1.15), 2)
+        if has(g, "prospector"):
+            gold = round(gold * 1.1, 2)                  # cleaner riffles, less gold lost
         m["gold"] += gold
         text = (f"You washed {yards} cubic yards of gravel and cleaned up "
                 f"{gold / GOLD_PRICE:.1f} ounces of gold dust (${gold:,.0f}).")

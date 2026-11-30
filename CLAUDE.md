@@ -132,6 +132,13 @@ screen); `portraits.py`, `ui/pictures.py`, built by `tools/make_klondike_portrai
 Variety (#39): each day's distance (±25% on foot and by boat), health (±2), meat per
 animal, boat building (8-12 days), portages, store prices (±10%, not Winnipeg) and Dawson
 wages vary; departures show "4 to 6 days"; all from the seeded rng.
+Travellers (#31): the names screen gives each traveller a profession (`professions.py`:
+ten, each a party-wide perk that doesn't stack: carpenter, doctor, hunter, packer, cook,
+riverman, prospector, shopkeeper, banker, reporter), age, gender (the picture follows),
+hometown, and "Make for me". Savings depend on profession and age
+(`professions.start_money`). Perks are checked with `professions.has(g, key)` in
+engine/goldfields. Six invented companions wait in towns (Talk to people: they speak,
+ask for money or food to join, and can be left in a town later; `engine.recruit/part`).
 Gold claim (#35): "Work a gold claim" in Dawson opens the creeks (`goldfields.py` rules,
 `ui/goldfields.py`): a map of Bonanza, Eldorado, Bear, Hunker, Sulphur and Dominion cut
 into numbered claims (the bottoms staked, real first owners on Discovery; open: far up
@@ -196,5 +203,4 @@ Ask these when the owner is around; don't guess.
 
 See the issues (milestone order): rapids → train interactions →
 next game.
-Also ready, not yet placed in that order by the owner: #31 (create travellers),
-#38 (start in July 1897).
+Also ready, not yet placed in that order by the owner: #38 (start in July 1897).
