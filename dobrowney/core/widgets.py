@@ -73,6 +73,12 @@ def text(surf: pygame.Surface, s: str, pos: tuple[int, int], size: int = 20,
     return y - pos[1]
 
 
+def text_height(s: str, size: int, width: int, bold: bool = False, line_gap: int = 4) -> int:
+    """The height text() would use for the same wrapped text."""
+    f = font(size, bold)
+    return len(wrap(s, f, width)) * (f.get_linesize() + line_gap - 4)
+
+
 def panel(surf: pygame.Surface, rect: pygame.Rect, fill=PANEL) -> None:
     pygame.draw.rect(surf, fill, rect, border_radius=6)
     pygame.draw.rect(surf, EDGE, rect, 2, border_radius=6)

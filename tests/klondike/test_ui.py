@@ -67,6 +67,8 @@ def test_new_game_store_and_train(app):
 
 def choice_for(app):
     """Pick a sensible answer in a pop-up (the first is usually the safe one)."""
+    if app.popups[0].buttons[0].key == "grave:goodbye":
+        return "grave:goodbye"
     labels = [b.label for b in app.popups[0].buttons]
     for want in ("Carry everything", "Buy ", "Build a cabin", "Work for wages", "Buy a kitten", "OK"):
         for i, label in enumerate(labels):
@@ -180,8 +182,9 @@ def test_a_lost_game_shows_the_end(app):
     app.game.supplies["food"] = 0
     click(app, "rest")
     while app.popups:
-        click(app, "popup:0")
+        click(app, app.popups[0].buttons[0].key)
     assert isinstance(app.screen, screens.EndScreen) and app.game.over == "lost"
+    assert [gr.name for gr in app.game.graves] == ["Ada", "Ben", "Cora"]
 
 
 # ---- sounds (the dummy audio driver plays them to nowhere; audio.played lists them) ----
@@ -285,3 +288,44 @@ def test_settings_from_the_esc_menu(app):
     click(app, "popup:1")
     click(app, "settings:done")
     assert not app.popups and isinstance(app.screen, screens.JourneyScreen)
+
+
+# ---- the graveside --------------------------------------------------------------------
+def test_a_grave_with_words_on_the_stone(app):
+    start(app)
+    click(app, "leave")
+    app.game.party[1].health = 1
+    app.game.supplies["food"] = 0
+    click(app, "rest")
+    grave = next(p for p in app.popups if p.title == "In memory")
+    while app.popups[0] is not grave:
+        click(app, app.popups[0].buttons[0].key)
+    assert grave.buttons[0].label == "Goodbye, Ben"
+    m = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_m)
+    grave.field.focus = True
+    app.handle(m)                                   # M types, doesn't mute
+    assert not app.audio.muted
+    app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE))
+    assert app.popups and app.popups[0] is grave    # a space is a space, not OK
+    type_text(app, "A good friend")
+    app.draw()                                      # the words show on the stone
+    click(app, "grave:goodbye")
+    g = app.game
+    assert g.graves[0].name == "Ben" and g.graves[0].words == "A good friend"
+    assert g.graves[0].where == "Winnipeg"
+    assert g.diary[-1].text == 'On Ben\'s stone we wrote: "A good friend"' and g.diary[-1].mine
+    assert state.load(app.save_path).graves[0].words == "A good friend"
+
+
+def test_saying_goodbye_without_words(app):
+    start(app)
+    click(app, "leave")
+    app.game.party[2].health = 1
+    app.game.supplies["food"] = 0
+    click(app, "rest")
+    while app.popups:
+        if app.popups[0].title == "In memory":
+            app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+        else:
+            click(app, app.popups[0].buttons[0].key)
+    assert app.game.graves[0].words == "" and not app.game.party[2].alive

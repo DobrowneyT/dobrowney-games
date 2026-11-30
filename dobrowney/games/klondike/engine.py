@@ -12,7 +12,7 @@ from datetime import timedelta
 
 from . import events, world
 from .people import PEOPLE, people_at
-from .state import FOOD_PER_DAY, Game
+from .state import FOOD_PER_DAY, Game, Grave
 
 PACE_FACTOR = {"slow": 0.7, "steady": 1.0, "grueling": 1.3}
 PILOT_PRICE = 25
@@ -31,6 +31,7 @@ class Message:
     title: str
     text: str
     choices: list[tuple[str, str]] = field(default_factory=list)   # (key, label)
+    grave: int | None = None      # someone died: their index in game.graves
 
 
 class Refused(Exception):
@@ -292,10 +293,7 @@ def pass_day(g: Game, rng: random.Random, activity: str, leg: world.Leg | None =
                 g.write(f"{p.name} is feeling better.")
         p.health = max(0, min(100, p.health + d))
         if not p.alive:
-            text = (f"{p.name} has died. We buried {p.name} beside the trail and "
-                    f"marked the place with stones.")
-            g.write(text)
-            msgs.append(Message("Sad news", text))
+            msgs.append(bury(g, p.name))
     if leg and g.supplies["horses"] and activity == "foot":
         risk = 0.06 if leg.start in ("skagway", "white_pass") else (
             0.02 if leg.start in ("ashcroft", "quesnel", "hazelton", "fort_st_john", "fort_nelson") else 0.005)
@@ -309,6 +307,37 @@ def pass_day(g: Game, rng: random.Random, activity: str, leg: world.Leg | None =
     g.day += timedelta(days=1)
     check_over(g)
     return msgs
+
+
+def bury(g: Game, name: str) -> Message:
+    """Someone has died: a grave where the party is, a line in the diary."""
+    if g.place:
+        p = world.PLACES[g.place]
+        where, lat, lon = p.name, p.lat, p.lon
+    else:
+        leg = g.current_leg()
+        a, b = world.PLACES[leg.start], world.PLACES[leg.end]
+        t = g.km_done / leg.km
+        where = f"on the trail to {b.name}"
+        lat, lon = a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t
+    g.graves.append(Grave(name, g.day.isoformat(), where, round(lat, 3), round(lon, 3)))
+    text = (f"{name} has died. We buried our friend {where if g.place is None else 'at ' + where}"
+            f", under a stone with their name on it. We will always remember them.")
+    g.write(text)
+    return Message("Sad news", text, grave=len(g.graves) - 1)
+
+
+EPITAPH_LIMIT = 40
+
+
+def carve(g: Game, grave: int, words: str) -> None:
+    """The player's own words for the stone (optional)."""
+    words = " ".join(words.split())[:EPITAPH_LIMIT]
+    if not words:
+        return
+    gr = g.graves[grave]
+    gr.words = words
+    g.write(f"On {gr.name}'s stone we wrote: \"{words}\"", mine=True)
 
 
 def check_over(g: Game) -> None:

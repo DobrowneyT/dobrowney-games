@@ -9,6 +9,7 @@ import pygame
 from .. import engine, sounds, state
 from ..engine import Message
 from . import screens
+from .grave import GravePopup
 from dobrowney.core import audio
 from dobrowney.core import settings_screen
 from dobrowney.core import widgets as w
@@ -82,7 +83,9 @@ class App:
 
     def show(self, msgs: list[Message], pop: bool = True) -> None:
         for m in msgs:
-            if m.choices:
+            if m.grave is not None:
+                self.push(GravePopup(self, m, screen=(W, H)), pop=False)
+            elif m.choices:
                 self.push(Popup(m.title, m.text, [
                     (label, lambda k=key: self.choose(k)) for key, label in m.choices]), pop)
             else:
@@ -180,7 +183,9 @@ class App:
     def handle(self, e: pygame.event.Event) -> None:
         if e.type == pygame.QUIT:
             self.quit()
-        elif self.audio.handle_key(e, typing=self.screen.typing()):
+        elif self.audio.handle_key(e, typing=self.typing()):
+            pass
+        elif self.popups and hasattr(self.popups[0], "event") and self.popups[0].event(e):
             pass
         elif e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
             if self.popups and self.popups[0].title in ("Menu", "Settings"):
@@ -201,6 +206,12 @@ class App:
             for b in list(self.screen.buttons):
                 if b.click(e.pos):
                     break
+
+    def typing(self) -> bool:
+        """A text box has the keyboard (on the screen or in the pop-up on top)."""
+        if self.popups:
+            return bool(getattr(self.popups[0], "typing", lambda: False)())
+        return self.screen.typing()
 
     def frame(self, events=None) -> None:
         for e in (pygame.event.get() if events is None else events):

@@ -34,6 +34,17 @@ class DiaryEntry:
 
 
 @dataclass
+class Grave:
+    """Where a traveller was buried, and the words the player put on the stone."""
+    name: str
+    day: str                    # ISO date
+    where: str                  # "Lake Bennett", "on the trail to Dawson City"
+    lat: float
+    lon: float
+    words: str = ""
+
+
+@dataclass
 class Game:
     party: list[Person]
     day: date = world.START_DATE
@@ -50,6 +61,7 @@ class Game:
     winter_camp: bool = False
     diary: list[DiaryEntry] = field(default_factory=list)
     stories: list[str] = field(default_factory=list)      # keys of people met
+    graves: list[Grave] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)        # easter eggs etc.
     gold: float = 0.0                                     # dollars' worth
     pending: str | None = None     # a decision the player must make first
@@ -94,6 +106,7 @@ class Game:
         d["day"] = date.fromisoformat(d["day"])
         d["party"] = [Person(**p) for p in d["party"]]
         d["diary"] = [DiaryEntry(**e) for e in d["diary"]]
+        d["graves"] = [Grave(**x) for x in d.get("graves", [])]
         d["leg"] = tuple(d["leg"]) if d["leg"] else None
         supplies = {k: 0 for k in world.ITEMS}
         supplies.update(d["supplies"])

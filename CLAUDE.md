@@ -100,7 +100,10 @@ Smith's fake telegraph, the cat raft, a stray dog, northern lights), Dawson endi
 plays them): train whistles leaving and arriving, ship and riverboat horns, a loop
 while travelling (train, steamer, paddles, oars, footsteps, snow and wind), coins,
 diary pages, pop-ups; M mutes. Music by region (`sounds.music_for`): title, prairie,
-coast, passes, river, winter, Dawson, ending; public-domain recordings, fading between. `autoplay.py` plays every route; a careful robot
+coast, passes, river, winter, Dawson, ending; public-domain recordings, fading between.
+Travellers can die (owner's choice, #15): a gentle graveside pop-up (`ui/grave.py`,
+drawn in code) with their name on a stone and the player's own words; graves are
+saved and marked on the map. `autoplay.py` plays every route; a careful robot
 wins all of them with arrival dates close to history.
 
 Playtester feedback (first session): liked it; wants music, sound effects (train
@@ -142,7 +145,6 @@ Ask these when the owner is around; don't guess.
 - **#13 playable Dawson summer**: how long (minutes of play), which activities first
   (claim, business, gold panning), and what ends it? Write `docs/klondike-dawson.md` as a
   short design for the owner to approve, then mark it ready.
-- **#15 can travellers die?** and **#16 choose the party size?**: owner's answer needed.
 - **#18–#24 new games**: each needs a one-page design (`docs/<id>-design.md`: goal,
   what the kid learns, main screens, the first playable slice) agreed with the owner before
   code. Ask which game comes next.

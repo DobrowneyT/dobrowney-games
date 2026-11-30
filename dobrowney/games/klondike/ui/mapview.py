@@ -121,6 +121,11 @@ class MapView:
                     surf.blit(img, rect)
                     taken.append(rect.inflate(4, 2))
                     break
+        # graves: small crosses
+        for gr in g.graves:
+            gx, gy = self.xy(gr.lat, gr.lon)
+            pygame.draw.line(surf, (90, 80, 70), (gx, gy - 7), (gx, gy + 6), 2)
+            pygame.draw.line(surf, (90, 80, 70), (gx - 4, gy - 3), (gx + 4, gy - 3), 2)
         # the party
         px, py = self.party_xy(g)
         pygame.draw.circle(surf, (255, 250, 235), (px, py), 9)

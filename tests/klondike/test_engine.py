@@ -5,6 +5,7 @@ import pytest
 
 from dobrowney.games.klondike import engine, events, world
 from dobrowney.games.klondike.engine import Refused
+from dobrowney.games.klondike import state
 from dobrowney.games.klondike.state import new_game
 
 
@@ -321,3 +322,40 @@ def test_score_rewards_hard_routes():
     g.visited.append("peace_river")
     assert engine.score(g)["total"] == round(easy * 2)
     assert "lives" not in engine.score(g)
+
+
+# ---- graves -----------------------------------------------------------------------------
+def test_a_death_on_the_trail_leaves_a_grave_on_the_way():
+    g = new_game(["Ada", "Ben", "Cora"])
+    g.place, g.leg, g.km_done = None, ("winnipeg", "calgary"), 665.0      # halfway
+    g.party[0].health = 1
+    g.supplies["food"] = 0
+    msgs = engine.pass_day(g, random.Random(1), "rest")
+    m = next(m for m in msgs if m.grave is not None)
+    gr = g.graves[m.grave]
+    assert gr.name == "Ada" and gr.where == "on the trail to Calgary" and gr.words == ""
+    a, b = world.PLACES["winnipeg"], world.PLACES["calgary"]
+    assert gr.lat == pytest.approx((a.lat + b.lat) / 2, abs=0.01)
+    assert gr.lon == pytest.approx((a.lon + b.lon) / 2, abs=0.01)
+    assert "Ada has died" in m.text and "Ada has died" in g.diary[-1].text
+
+
+def test_words_for_the_stone_are_tidied_and_kept():
+    g = new_game(["Ada", "Ben", "Cora"])
+    g.party[1].health = 1
+    g.supplies["food"] = 0
+    engine.pass_day(g, random.Random(1), "rest")
+    engine.carve(g, 0, "   ")                        # nothing written: nothing changes
+    assert g.graves[0].words == "" and not g.diary[-1].mine
+    engine.carve(g, 0, "  Loved   by all " + "x" * 80)
+    assert g.graves[0].words.startswith("Loved by all") and len(g.graves[0].words) == 40
+    again = state.Game.from_json(g.to_json())
+    assert again.graves == g.graves
+
+
+def test_old_saves_without_graves_still_load():
+    import json
+    g = new_game(["Ada", "Ben", "Cora"])
+    d = json.loads(g.to_json())
+    del d["graves"]
+    assert state.Game.from_json(json.dumps(d)).graves == []

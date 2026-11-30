@@ -605,6 +605,10 @@ class EndScreen(Screen):
             w.text(surf, label, (r.x + 60, y), 22, bold=bold)
             w.text(surf, value, (r.x + 520, y), 22, w.ACCENT if bold else w.INK, bold=bold)
             y += 36
+        if g.graves:
+            names = ", ".join(gr.name for gr in g.graves)
+            y += 8 + w.text(surf, f"In memory of {names}.", (r.x + 60, y + 8), 18, w.MUTED,
+                            width=r.w - 120)
         if g.flag("kitten"):
             w.text(surf, "And you still have your kitten.", (r.x + 60, y + 8), 18, w.MUTED)
 
