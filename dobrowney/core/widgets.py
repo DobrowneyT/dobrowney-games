@@ -121,8 +121,9 @@ class Button:
         if second and self.rect.h >= 40:
             y = self.rect.y + 3
             h = font(14).render(second[0], True, second[1])
-            surf.blit(h, (self.rect.x + 10, self.rect.bottom - h.get_height() - 3))
-        surf.blit(img, (self.rect.x + 10, y))
+            surf.blit(h, (self.rect.centerx - h.get_width() // 2,
+                          self.rect.bottom - h.get_height() - 3))
+        surf.blit(img, (self.rect.centerx - img.get_width() // 2, y))      # centred
 
     def click(self, pos) -> bool:
         if self.enabled and self.rect.collidepoint(pos):
