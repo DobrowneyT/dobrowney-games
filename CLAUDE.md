@@ -48,7 +48,9 @@ dobrowney/core/             shared: widgets.py (colours, fonts, Button, TextFiel
                             audio.py (effects, loops, music, M = mute), settings.py
                             (~/.local/share/dobrowney-games/settings.json, all games),
                             settings_screen.py (the Settings panel: volumes, mute, text
-                            size, full screen; opened from the launch pad and Esc menus)
+                            size, full screen; opened from the launch pad and Esc menus),
+                            hunting.py + hunt_scene.py (the hunting mini-game: rules, and
+                            the scene drawn in code; any trail game can use it)
 dobrowney/launchpad/app.py  the picker; runs each game as its own process (music, "New!"
                             badges, remembers the last game: launchpad/state.json)
 dobrowney/launchpad/updates.py  offers new versions via kidgames' files in
@@ -110,6 +112,9 @@ The journey map (#10) shows a close-up of the region the party is in (`regions.p
 prairie, coast, yukon, north, overland, or the whole journey) over two 1897 maps
 (Stanford's, the Century Atlas) warped to the game's places by
 `tools/make_klondike_maps.py`.
+Hunting yourself (#6): "Hunt and fish" offers the mini-game (bullets: a store item, 20 per
+traveller to start; 100 lb carried back per healthy traveller; animals by habitat and
+season, `engine.hunt_habitat`) or the quick day of hunting. `ui/hunt.py` hosts it.
 The party is 2 to 5 travellers (#16); starting money is $150 + $350 each
 (`world.start_money`), and the autoplayer (`autoplay.py 100 PARTY`) wins every route at every size. `autoplay.py` plays every route; a careful robot
 wins all of them with arrival dates close to history.
@@ -160,5 +165,5 @@ Ask these when the owner is around; don't guess.
 ## Next tasks, in order
 
 See the issues (milestone order): portraits
-and simple animation → hunting mini-game → fishing → rapids → train interactions →
+and simple animation → fishing → rapids → train interactions →
 cut-scenes → voices → next game.

@@ -42,6 +42,7 @@ here", same licence as the games). All the recordings are CC0 or public domain.
 | `coins.ogg` | K1 (`handleCoins`) |
 | `page.ogg` | K1 (`bookFlip2`) |
 | `popup.ogg` | K3 (`maximize_009`) |
+| `shot.ogg` | Made here (the hunting mini-game's rifle, far off) |
 
 | | Recording | By | Licence |
 | --- | --- | --- | --- |

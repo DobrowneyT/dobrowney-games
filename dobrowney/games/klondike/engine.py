@@ -10,6 +10,8 @@ import random
 from dataclasses import dataclass, field
 from datetime import timedelta
 
+from dobrowney.core import hunting
+
 from . import events, world
 from .people import PEOPLE, people_at
 from .state import FOOD_PER_DAY, Game, Grave
@@ -522,6 +524,62 @@ def hunt(g: Game, rng: random.Random) -> list[Message]:
         text = "We hunted and fished all day but caught nothing."
     g.write(text)
     return msgs + [Message("Hunting and fishing", text)]
+
+
+CARRY_PER_HUNTER = 100          # lb of meat each healthy traveller can carry back
+FRIGHT_HEALTH = 8
+
+
+def hunt_habitat(g: Game) -> str:
+    """What the land is like where the party is: which animals live there."""
+    leg = g.current_leg()
+    keys = [leg.start, leg.end] if leg else [g.place]
+    lat = sum(world.PLACES[k].lat for k in keys) / len(keys)
+    lon = sum(world.PLACES[k].lon for k in keys) / len(keys)
+    if (leg and leg.mode == world.PASS) or any(world.PLACES[k].kind == "summit" for k in keys):
+        return "mountains"
+    if lat >= 64.5:
+        return "tundra"
+    if lon > -116 and lat < 56:
+        return "prairie"
+    if lon > -126 and lat < 53:                      # the Rockies and the Cariboo
+        return "mountains"
+    return "forest"
+
+
+def hunt_setup(g: Game) -> hunting.Setup:
+    able = [p for p in g.living if p.health >= 30 and not p.sick] or g.living[:1]
+    return hunting.Setup(hunt_habitat(g), winter=world.is_winter(g.day),
+                         bullets=g.supplies["ammo"], carry_lb=CARRY_PER_HUNTER * len(able))
+
+
+def can_hunt_yourself(g: Game) -> bool:
+    return g.supplies["ammo"] > 0
+
+
+def hunted(g: Game, rng: random.Random, r: hunting.Result) -> list[Message]:
+    """A day of hunting with the mini-game is over: bring the meat back, use the bullets."""
+    if g.pending or g.over:
+        raise Refused("Not now.")
+    g.supplies["ammo"] = max(0, g.supplies["ammo"] - r.bullets_used)
+    msgs = pass_day(g, rng, "rest")
+    if g.over:
+        return msgs
+    g.supplies["food"] += r.carried_lb
+    if r.carried_lb:
+        g.days_since_fresh = 0
+        text = f"We went hunting and got {r.words()}. We carried {r.carried_lb} lb of meat back to camp."
+    else:
+        text = "We went hunting but came back with nothing."
+    if r.wasted_lb and not r.fright:
+        text += f" {r.wasted_lb} lb was too much to carry, and we had to leave it."
+    if r.fright:
+        who = rng.choice(g.living)
+        who.health = max(1, who.health - FRIGHT_HEALTH)
+        text += (f" A {hunting.SPECIES[r.fright].name} ran at us! Everyone got away, but "
+                 f"{who.name} got a terrible fright and scraped a knee running.")
+    g.write(text)
+    return msgs
 
 
 def talk(g: Game, key: str) -> str:

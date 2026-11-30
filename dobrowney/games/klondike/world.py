@@ -77,7 +77,10 @@ ITEMS: dict[str, Item] = {i.key: i for i in [
          "Bandages and lime juice, for the sick."),
     Item("horses", "Pack horses", "horse", 1, 0, 60.0,
          "Each carries 250 lb on the trail. Not in boats!"),
+    Item("ammo", "Bullets", "bullet", 10, 0.1, 0.10,
+         "For hunting yourself. Each traveller brings 20."),
 ]}
+BULLETS_EACH = 20        # every traveller sets off with a few
 
 PERSON_CARRIES = 100     # lb each healthy person carries on the trail
 HORSE_CARRIES = 250

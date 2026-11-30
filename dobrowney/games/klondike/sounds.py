@@ -13,8 +13,8 @@ LEAVE = {world.TRAIN: "train_leave", world.STEAMER: "ship_leave",
          world.RIVERBOAT: "riverboat_leave"}
 ARRIVE = {world.TRAIN: "train_arrive", world.STEAMER: "ship_arrive",
           world.RIVERBOAT: "riverboat_arrive"}
-COINS, PAGE, POPUP = "coins", "page", "popup"
-EFFECTS = sorted({*LEAVE.values(), *ARRIVE.values(), COINS, PAGE, POPUP})
+COINS, PAGE, POPUP, SHOT = "coins", "page", "popup", "shot"
+EFFECTS = sorted({*LEAVE.values(), *ARRIVE.values(), COINS, PAGE, POPUP, SHOT})
 
 # loops while travelling
 LOOPS = ["train", "steamer", "riverboat", "rowing", "walk", "climb", "walk_snow"]

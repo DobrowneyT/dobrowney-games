@@ -120,6 +120,7 @@ def new_game(names: list[str]) -> Game:
         raise ValueError(f"a party has {world.MIN_PARTY} to {world.MAX_PARTY} travellers")
     names = [n.strip() or f"Traveller {i + 1}" for i, n in enumerate(names)]
     g = Game(party=[Person(n) for n in names], money=world.start_money(len(names)))
+    g.supplies["ammo"] = world.BULLETS_EACH * len(names)
     g.write(f"We are in Winnipeg. Gold has been found in the Klondike, and we are "
             f"going! Our party: {', '.join(names)}. We have ${g.money:,.0f}.")
     return g

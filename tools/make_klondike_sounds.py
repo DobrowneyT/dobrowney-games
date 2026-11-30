@@ -150,6 +150,17 @@ def splash(secs: float = 0.5, lo: float = 350, hi: float = 3000, decay: float = 
     return peak_to(band(noise(secs), lo, hi) * envelope(secs, 0.015, decay), -1)
 
 
+def shot(secs: float = 0.9) -> np.ndarray:
+    """A hunting rifle far off: a muffled crack and a low thump, then the echo."""
+    t = np.arange(int(secs * SR)) / SR
+    own = np.random.default_rng(1898)          # its own noise: the other sounds stay the same
+    n1, n2 = (own.standard_normal(len(t)).astype(np.float32) for _ in range(2))
+    crack = band(n1, 300, 3500) * envelope(secs, 0.002, 0.035)
+    thump = np.sin(2 * np.pi * 70 * t) * np.exp(-t / 0.09)
+    echo = band(n2, 200, 1500) * envelope(secs, 0.12, 0.25) * 0.25
+    return peak_to(crack + 0.8 * thump + echo, -3)
+
+
 def hiss(secs: float = 1.6) -> np.ndarray:
     """Steam let out of the engine as the train stops."""
     return peak_to(band(noise(secs), 2500, 9000) * envelope(secs, 0.06, 0.45), -1)
@@ -235,6 +246,7 @@ def main(src: Path) -> None:
     save("coins", peak_to(load(rpg / "handleCoins.ogg"), -3))
     save("page", peak_to(load(rpg / "bookFlip2.ogg"), -4))
     save("popup", peak_to(load(ui / "maximize_009.ogg"), -8))
+    save("shot", shot())
 
     # -- loops while travelling
     river = load(c / "Shallow_small_river_with_stony_riverbed.ogg")

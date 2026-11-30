@@ -311,6 +311,9 @@ class JourneyScreen(Screen):
             self.app.set_screen(ShopScreen(self.app))
         elif key == "talk":
             self.app.set_screen(TalkScreen(self.app))
+        elif key == "hunt":
+            from .hunt import hunting_choice
+            hunting_choice(self.app)
         else:
             self.run(engine.do, self.g, key, self.app.rng)
 

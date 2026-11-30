@@ -70,7 +70,8 @@ def choice_for(app):
     if app.popups[0].buttons[0].key == "grave:goodbye":
         return "grave:goodbye"
     labels = [b.label for b in app.popups[0].buttons]
-    for want in ("Carry everything", "Buy ", "Build a cabin", "Work for wages", "Buy a kitten", "OK"):
+    for want in ("Let the others", "Carry everything", "Buy ", "Build a cabin", "Work for wages",
+                 "Buy a kitten", "OK"):
         for i, label in enumerate(labels):
             if label.startswith(want):
                 return f"popup:{i}"
@@ -370,3 +371,64 @@ def test_the_map_shows_a_close_up_or_the_whole_journey(app):
     assert app.screen.map.region is regions.WHOLE
     click(app, "map")
     assert app.screen.map.region.key == "prairie"
+
+
+# ---- hunting yourself ---------------------------------------------------------------------
+def test_a_hunting_trip_by_clicking(app):
+    from dobrowney.core.hunting import Animal, SPECIES
+    from dobrowney.games.klondike.ui.hunt import HuntScreen
+    start(app)
+    click(app, "leave")
+    g = app.game
+    g.place = "calgary"
+    g.visited.append("calgary")
+    app.set_screen(screens.JourneyScreen(app))
+    food, bullets, day = g.supplies["food"], g.supplies["ammo"], g.day
+    click(app, "hunt")
+    assert app.popups[0].buttons[0].label.startswith("Go hunting yourself")
+    click(app, "popup:0")
+    assert isinstance(app.screen, HuntScreen)
+    scene = app.screen.scene
+    deer = Animal(SPECIES["deer"], scene.view_x + 640, 2, 1, 1)
+    scene.hunt.animals.append(deer)
+    x, y, w, h = deer.box()
+    app.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1,
+                                  pos=(int(x + w / 2 - scene.view_x), int(y + h / 2))))
+    assert scene.hunt.shot_lb == 100 and "shot" in app.audio.played
+    app.frame([])
+    app.draw()
+    click(app, "hunt:stop")                              # back to camp early
+    app.frame([])
+    app.draw()                                           # the summary
+    click(app, "hunt:done")
+    assert isinstance(app.screen, screens.JourneyScreen)
+    assert g.supplies["ammo"] == bullets - 1 and g.day > day
+    assert g.supplies["food"] >= food + 100 - 20         # the deer, less a day's eating
+    assert "deer" in g.diary[-1].text
+
+
+def test_without_bullets_only_the_quick_hunt(app):
+    start(app)
+    click(app, "leave")
+    app.game.supplies["ammo"] = 0
+    app.game.place = "calgary"
+    app.set_screen(screens.JourneyScreen(app))
+    click(app, "hunt")
+    labels = [b.label for b in app.popups[0].buttons]
+    assert labels[0].startswith("Let the others") and "no bullets" in app.popups[0].body
+    day = app.game.day
+    click(app, "popup:0")
+    assert app.game.day > day                            # a day of hunting went by
+
+
+def test_the_esc_menu_pauses_the_hunt(app):
+    from dobrowney.games.klondike.ui.hunt import HuntScreen
+    start(app)
+    click(app, "leave")
+    app.game.place = "calgary"
+    app.set_screen(HuntScreen(app))
+    left = app.screen.scene.hunt.time_left
+    app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+    app.screen.ticks -= 5000                             # 5 seconds pass with the menu open
+    app.frame([])
+    assert app.screen.scene.hunt.time_left == left

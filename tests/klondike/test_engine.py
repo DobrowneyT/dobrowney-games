@@ -1,5 +1,5 @@
 import random
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -82,6 +82,7 @@ def test_train_fare_and_trip(monkeypatch):
 
 def test_heavy_loads_are_relayed():
     g = at(game(food=3000), "dyea")
+    g.supplies["ammo"] = 0                         # exactly 3,000 lb to carry
     leg = next(l for l in world.LEGS if l.end == "chilkoot")
     slow = engine.speed_km(g, leg)
     assert engine.trips(g) == 10
@@ -359,3 +360,55 @@ def test_old_saves_without_graves_still_load():
     d = json.loads(g.to_json())
     del d["graves"]
     assert state.Game.from_json(json.dumps(d)).graves == []
+
+
+# ---- hunting yourself (the mini-game) -----------------------------------------------------
+from dobrowney.core import hunting  # noqa: E402
+
+
+def test_each_traveller_brings_bullets():
+    assert new_game(["A", "B"]).supplies["ammo"] == 2 * world.BULLETS_EACH
+    assert "ammo" in world.ITEMS
+
+
+@pytest.mark.parametrize("place, habitat", [
+    ("winnipeg", "prairie"), ("calgary", "prairie"), ("edmonton", "prairie"),
+    ("ashcroft", "mountains"), ("chilkoot", "mountains"), ("bennett", "forest"),
+    ("dawson", "forest"), ("fort_mcpherson", "tundra"), ("fort_nelson", "forest")])
+def test_the_land_decides_the_animals(place, habitat):
+    g = new_game(["A", "B", "C"])
+    g.place = place
+    assert engine.hunt_habitat(g) == habitat
+
+
+def test_on_a_pass_it_is_mountains():
+    g = new_game(["A", "B", "C"])
+    g.place, g.leg = None, ("dyea", "chilkoot")
+    assert engine.hunt_habitat(g) == "mountains"
+
+
+def test_the_party_can_carry_100_lb_each():
+    g = new_game(["A", "B", "C"])
+    g.party[1].sick = True
+    s = engine.hunt_setup(g)
+    assert s.carry_lb == 200 and s.bullets == 60 and s.habitat == "prairie"
+
+
+def test_bringing_the_meat_back():
+    g = new_game(["A", "B", "C"])
+    g.supplies["food"] = 100
+    day = g.day
+    r = hunting.Result(350, 300, 50, {"deer": 2, "rabbit": 2}, bullets_used=5)
+    engine.hunted(g, random.Random(1), r)
+    assert g.supplies["food"] == 100 - round(3.2 * 3) + 300
+    assert g.supplies["ammo"] == 55 and g.day == day + timedelta(days=1)
+    assert "2 deer and 2 rabbits" in g.diary[-1].text and "leave it" in g.diary[-1].text
+
+
+def test_a_fright_is_only_a_fright():
+    g = new_game(["A", "B", "C"])
+    g.supplies["food"] = 500                       # (well fed: only the fright counts)
+    engine.hunted(g, random.Random(1), hunting.Result(0, 0, 0, {}, 2, fright="bear"))
+    assert all(p.alive for p in g.party)
+    assert min(p.health for p in g.party) >= 100 - engine.FRIGHT_HEALTH
+    assert "bear ran at us" in g.diary[-1].text
