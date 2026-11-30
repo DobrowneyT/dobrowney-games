@@ -1,4 +1,4 @@
-"""Build assets/klondike/sounds/*.ogg from CC0 / public-domain recordings.
+"""Build assets/klondike/sounds/*.ogg and music/*.ogg from CC0 / public-domain recordings.
 
 Developer tool, not part of the game: it needs ffmpeg and python3-numpy (both apt
 packages). The game only ever loads the finished .ogg files. CREDITS.md lists each
@@ -12,6 +12,8 @@ Get the sources first (one folder, any location):
                       spaces as underscores: Parovoz_sound.ogg, Steam_engine.ogg,
                       Cruise_ship_Albatros_ship_horn.ogg, Blümlisalp_Horn.ogg,
                       Howling_wind.ogg, Shallow_small_river_with_stony_riverbed.ogg
+    SOURCES/music/    the Wikimedia Commons recordings named in MUSIC below, saved the
+                      same way
 
     python3 tools/make_klondike_sounds.py SOURCES
 
@@ -30,6 +32,22 @@ import numpy as np
 
 SR = 44100
 OUT = Path(__file__).resolve().parents[1] / "assets" / "klondike" / "sounds"
+MUSIC_OUT = OUT.parent / "music"
+
+# music: name -> (Commons file, start, end in seconds). Each tune is levelled to the
+# same loudness, faded out at the end and followed by a short pause, so when it loops
+# it sounds like the tune starting again. Mono, 32 kHz, small.
+MUSIC = {
+    "title": ("Scott_Joplin_-_Maple_Leaf_Rag_(1899).ogg", 0, 150),
+    "prairie": ("Anonimo,_«Red_River_Valley»_-_Versione_per_2_violini_e_strumenti_a_corde.ogg",
+                0, 147),
+    "coast": ("Musopen_-_Morning.ogg", 0, 155),
+    "passes": ("Musopen_-_In_the_Hall_Of_The_Mountain_King.ogg", 0, 154.1),
+    "river": ("Smetana,_Má_vlast_-_Vltava_-_The_Moldau.ogg", 55, 215),
+    "winter": ("Gymnopedie_No._1..ogg", 0, 100),
+    "dawson": ("Scott_Joplin_-_Peacherine_Rag_(1901).ogg", 0, 150),
+    "ending": ("Goin'_Home_-_Concert_Band_-_United_States_Air_Force_Band.mp3", 0, 186.8),
+}
 rng = np.random.default_rng(1897)
 
 
@@ -148,7 +166,8 @@ def save(name: str, x: np.ndarray) -> None:
             w.setframerate(SR)
             w.writeframes((x * 32767).astype("<i2").tobytes())
         OUT.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(wav), "-map_metadata",
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(wav), "-fflags", "+bitexact",
+                        "-flags:a", "+bitexact", "-map_metadata",
                         "-1", "-c:a", "libvorbis", "-q:a", "4", str(OUT / f"{name}.ogg")],
                        check=True)
     print(f"{name}.ogg  {len(x) / SR:.1f}s")
@@ -163,7 +182,23 @@ def steps(files: list[np.ndarray], secs: float, every: float, gain_db: float,
     return out
 
 
+def make_music(src: Path) -> None:
+    MUSIC_OUT.mkdir(parents=True, exist_ok=True)
+    for name, (file, a, b) in MUSIC.items():
+        secs = b - a
+        fade_in = 0.3 if a == 0 else 2.0
+        chain = (f"loudnorm=I=-21:TP=-3:LRA=9,afade=t=in:d={fade_in},"
+                 f"afade=t=out:st={secs - 5:.2f}:d=5,apad=pad_dur=1.5")
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", str(a), "-to", str(b),
+                        "-i", str(src / "music" / file), "-af", chain, "-ac", "1",
+                        "-ar", "32000", "-map_metadata", "-1", "-fflags", "+bitexact",
+                        "-flags:a", "+bitexact", "-c:a", "libvorbis",
+                        "-q:a", "0", str(MUSIC_OUT / f"{name}.ogg")], check=True)
+        print(f"music/{name}.ogg  {secs + 1.5:.0f}s")
+
+
 def main(src: Path) -> None:
+    make_music(src)
     k, c = src / "kenney", src / "commons"
     rpg = k / "rpg-audio" / "Audio"
     impact = k / "impact-sounds" / "Audio"

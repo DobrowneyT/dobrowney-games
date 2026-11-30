@@ -37,6 +37,10 @@ class Screen:
         """True while a text box has the keyboard (so M types an m, not mute)."""
         return False
 
+    def music(self) -> str | None:
+        """The tune for this screen (the App fades to it when it changes)."""
+        return sounds.music_for(self.g) if self.g else "title"
+
     def update(self) -> None:
         pass
 
@@ -53,6 +57,9 @@ def background(surf: pygame.Surface) -> None:
 
 # ---- title ---------------------------------------------------------------------------
 class TitleScreen(Screen):
+    def music(self):
+        return "title"
+
     def layout(self):
         x, y = W // 2 - 160, 380
         has_save = self.app.saved_game() is not None
@@ -81,6 +88,9 @@ class TitleScreen(Screen):
 
 # ---- party names -------------------------------------------------------------------
 class NamesScreen(Screen):
+    def music(self):
+        return "title"
+
     def __init__(self, app):
         super().__init__(app)
         self.fields = [w.TextField((W // 2 - 180, 230 + i * 70, 360, 44), v)

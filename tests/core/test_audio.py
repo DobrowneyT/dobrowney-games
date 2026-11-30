@@ -37,7 +37,7 @@ def make(root, prefs):
 
     def make_audio():
         a = audio.Audio("game", root=root, settings_path=prefs)
-        a.fade_ms = 30
+        a.fade_ms = a.music_fade_ms = 30
         made.append(a)
         return a
     yield make_audio

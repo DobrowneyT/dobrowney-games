@@ -249,3 +249,20 @@ def test_m_turns_the_sound_off_but_still_types_in_names(app):
     app.draw()                                          # shows "sound off (M)"
     app.handle(m)
     assert not app.audio.muted
+
+
+def test_music_for_the_title_the_journey_and_the_end(app):
+    app.frame([])
+    assert app.audio.playing_music == "title"
+    start(app)
+    app.frame([])
+    assert app.audio.playing_music in ("title", "prairie")     # fading over to the prairie
+    assert app.audio._music == "prairie"
+    click(app, "leave")
+    app.game.over, app.game.ending = "home", "We went home."
+    app.check_over()
+    app.frame([])
+    assert isinstance(app.screen, screens.EndScreen) and app.audio._music == "ending"
+    click(app, "title")
+    app.frame([])
+    assert app.audio._music == "title"

@@ -201,6 +201,7 @@ class App:
             if not self.running:
                 return
         self.screen.update()
+        self.audio.music(self.screen.music())
         self.audio.update()
         self.draw()
 

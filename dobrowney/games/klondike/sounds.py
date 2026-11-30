@@ -1,4 +1,4 @@
-"""Which sound goes with what just happened. Plain Python (no pygame), tested like the
+"""Which sound (and which music) goes with what just happened. Plain Python (no pygame), tested like the
 rules; the screens play these names with dobrowney.core.audio. The files are in
 assets/klondike/sounds/ (built by tools/make_klondike_sounds.py).
 """
@@ -21,6 +21,43 @@ LOOPS = ["train", "steamer", "riverboat", "rowing", "walk", "climb", "walk_snow"
 LOOP_FOR_MODE = {world.TRAIN: "train", world.STEAMER: "steamer",
                  world.RIVERBOAT: "riverboat", world.BOAT: "rowing",
                  world.UPRIVER: "rowing", world.PASS: "climb", world.TRAIL: "walk"}
+
+
+# music (assets/klondike/music/NAME.ogg): one tune per part of the journey
+MUSIC = ["title", "prairie", "coast", "passes", "river", "winter", "dawson", "ending"]
+REGION = {
+    "winnipeg": "prairie", "calgary": "prairie", "edmonton": "prairie",
+    "athabasca_landing": "prairie", "peace_river": "prairie",
+    "ashcroft": "coast", "vancouver": "coast", "skagway": "coast", "dyea": "coast",
+    "wrangell": "coast", "quesnel": "coast", "hazelton": "coast",
+    "white_pass": "passes", "chilkoot": "passes", "telegraph_creek": "passes",
+    "fort_st_john": "passes", "fort_nelson": "passes", "wind_river": "passes",
+    "bennett": "river", "miles_canyon": "river", "hootalinqua": "river",
+    "five_finger": "river", "fort_selkirk": "river", "stewart_river": "river",
+    "teslin": "river", "fort_smith": "river", "fort_simpson": "river",
+    "fort_mcpherson": "river", "pelly_banks": "river",
+    "dawson": "dawson",
+}
+RIVER_MODES = {world.BOAT, world.UPRIVER, world.RIVERBOAT}
+
+
+def music_for(g: Game) -> str:
+    """The tune for where the party is (or is going): by region, winter anywhere in
+    the north from November to March, Dawson's own tune, and the ending."""
+    if g.over:
+        return "ending"
+    if g.place == "dawson":
+        return "dawson"
+    if world.is_winter(g.day):
+        return "winter"
+    leg = g.current_leg()
+    if leg is None:
+        return REGION[g.place]
+    if leg.mode == world.PASS:
+        return "passes"
+    if leg.mode in RIVER_MODES:
+        return "river"
+    return REGION[leg.end]
 
 
 @dataclass(frozen=True)

@@ -97,7 +97,8 @@ Smith's fake telegraph, the cat raft, a stray dog, northern lights), Dawson endi
 (mine / wages / business) and score. Sounds (`sounds.py` picks them, `core/audio.py`
 plays them): train whistles leaving and arriving, ship and riverboat horns, a loop
 while travelling (train, steamer, paddles, oars, footsteps, snow and wind), coins,
-diary pages, pop-ups; M mutes. No music yet (#3). `autoplay.py` plays every route; a careful robot
+diary pages, pop-ups; M mutes. Music by region (`sounds.music_for`): title, prairie,
+coast, passes, river, winter, Dawson, ending; public-domain recordings, fading between. `autoplay.py` plays every route; a careful robot
 wins all of them with arrival dates close to history.
 
 Playtester feedback (first session): liked it; wants music, sound effects (train
@@ -146,6 +147,6 @@ Ask these when the owner is around; don't guess.
 
 ## Next tasks, in order
 
-See the issues (milestone order): music (#3; core audio is ready) → portraits
+See the issues (milestone order): portraits
 and simple animation → hunting mini-game → fishing → rapids → train interactions →
 paper map from Library of Congress maps → cut-scenes → voices → next game.

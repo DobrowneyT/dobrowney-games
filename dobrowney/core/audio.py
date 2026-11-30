@@ -26,9 +26,10 @@ from . import assets, settings
 
 log = logging.getLogger(__name__)
 
-FADE_MS = 800
+FADE_MS = 800           # loops
+MUSIC_FADE_MS = 2000    # music, between parts of a game
 MUTE_KEY = pygame.K_m
-DEFAULTS = {"music_volume": 0.6, "effects_volume": 0.8, "muted": False}
+DEFAULTS = {"music_volume": 0.5, "effects_volume": 0.8, "muted": False}
 LOOP_CHANNELS = (0, 1)      # reserved for loops; two, so one can fade out as the next fades in
 
 
@@ -55,6 +56,7 @@ class Audio:
         self.effects_volume = _volume(saved["effects_volume"], DEFAULTS["effects_volume"])
         self.muted = saved["muted"] is True
         self.fade_ms = FADE_MS
+        self.music_fade_ms = MUSIC_FADE_MS
         self.played: deque[str] = deque(maxlen=200)    # every effect asked for (for tests)
         self._sounds: dict[str, pygame.mixer.Sound | None] = {}
         self._loop: str | None = None
@@ -143,7 +145,7 @@ class Audio:
             return
         self._music = name
         if self.available and pygame.mixer.music.get_busy():
-            pygame.mixer.music.fadeout(self.fade_ms)
+            pygame.mixer.music.fadeout(self.music_fade_ms)
         self.update()
 
     def update(self) -> None:
@@ -155,7 +157,7 @@ class Audio:
             path = self.root / "music" / f"{self._music}.ogg"
             try:
                 pygame.mixer.music.load(str(path))
-                pygame.mixer.music.play(loops=-1, fade_ms=self.fade_ms)
+                pygame.mixer.music.play(loops=-1, fade_ms=self.music_fade_ms)
                 self._music_now = self._music
             except pygame.error as err:
                 log.warning("can't load music %s: %s", path, err)
