@@ -10,6 +10,7 @@ from .. import engine, sounds, state
 from ..engine import Message
 from . import screens
 from dobrowney.core import audio
+from dobrowney.core import settings_screen
 from dobrowney.core import widgets as w
 
 W, H = screens.W, screens.H
@@ -44,6 +45,7 @@ class App:
         audio.pre_init()
         pygame.init()
         w._fonts.clear()        # fonts from an earlier pygame.init() are invalid
+        settings_screen.apply_saved()
         pygame.display.set_caption("Klondike Bound")
         flags = pygame.SCALED | (pygame.FULLSCREEN if fullscreen else 0)
         self.surf = pygame.display.set_mode((W, H), flags)
@@ -154,11 +156,16 @@ class App:
     def menu(self) -> None:
         if self.popups:
             return
-        buttons = [("Back to the game", self.close_popup)]
+        buttons = [("Back to the game", self.close_popup), ("Settings", self.settings)]
         if self.game and not self.game.over:
             buttons.append(("Save and go to the start screen", self.to_title))
         buttons.append(("Save and quit", self.quit))
         self.push(Popup("Menu", "Your journey is saved automatically.", buttons))
+
+    def settings(self) -> None:
+        self.popups.pop(0)                      # the menu
+        self.popups.insert(0, settings_screen.SettingsPanel(
+            self.audio, self.close_popup, sample=sounds.COINS, screen=(W, H)))
 
     def to_title(self) -> None:
         self.save()
@@ -176,12 +183,12 @@ class App:
         elif self.audio.handle_key(e, typing=self.screen.typing()):
             pass
         elif e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
-            if self.popups and self.popups[0].title == "Menu":
+            if self.popups and self.popups[0].title in ("Menu", "Settings"):
                 self.close_popup()
             else:
                 self.menu()
         elif e.type == pygame.KEYDOWN and e.key == pygame.K_F11:
-            pygame.display.toggle_fullscreen()
+            settings_screen.toggle_fullscreen()
         elif self.popups:
             if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
                 for b in list(self.popups[0].buttons):

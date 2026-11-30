@@ -25,15 +25,17 @@ def main(argv: list[str] | None = None) -> None:
             print(f"{g.id}\t{g.title}")
         return
     os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+    from .core.settings_screen import start_in_window
+    window = start_in_window(args.window)       # --window, or "Window" in Settings
     if args.game == "launchpad":
         from .launchpad.app import main as launchpad
-        launchpad(window=args.window)
+        launchpad(window=window)
         return
     try:
         games.get(args.game)
     except KeyError:
         ap.error(f"no game called '{args.game}'")
-    games.run(args.game, window=args.window)
+    games.run(args.game, window=window)
 
 
 if __name__ == "__main__":

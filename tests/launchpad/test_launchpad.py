@@ -76,3 +76,20 @@ def test_quit_and_escape(pad):
     pad.running = True
     pad.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
     assert not pad.running
+
+
+def test_settings_from_the_launch_pad(pad):
+    b = next(b for b in pad.buttons if b.key == "settings")
+    click(pad, b.rect.center)
+    assert pad.panel is not None
+    large = next(b for b in pad.panel.buttons if b.key == "text:large")
+    click(pad, large.rect.center)
+    from dobrowney.core import widgets
+    assert widgets.text_size() == "large"
+    rect, _ = pad.cards[0]
+    click(pad, rect.center)                   # behind the panel: no game starts
+    assert pad.runner_obj.calls == []
+    pad.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+    assert pad.panel is None and pad.running  # Esc closes the panel first
+    pad.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+    assert not pad.running

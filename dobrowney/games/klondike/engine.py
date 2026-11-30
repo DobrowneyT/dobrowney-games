@@ -387,9 +387,9 @@ def actions(g: Game) -> list[Action]:
         leg = g.current_leg()
         if leg is None or leg.mode in world.PAID_MODES:
             return []
-        acts = [Action("rest", "Rest for a day"), Action("hunt", "Hunt and fish for a day")]
+        acts = [Action("rest", "Rest for a day"), Action("hunt", "Hunt and fish")]
         if mode_now(g, leg) is None:
-            acts.append(Action("camp", "Build a cabin and wait for spring"))
+            acts.append(Action("camp", "Build a winter cabin"))
         return acts
     p = here(g)
     acts = []
@@ -405,16 +405,16 @@ def actions(g: Game) -> list[Action]:
                            g.money >= world.BOAT_PRICE, "Not enough money."))
     if p.packers and not g.flag("packers"):
         cost = packer_cost(g)
-        acts.append(Action("packers", f"Hire packers to carry your outfit (${cost:,.0f})",
+        acts.append(Action("packers", f"Hire packers (${cost:,.0f})",
                            g.money >= cost, "Not enough money."))
     if p.key == "skagway" and not g.flag("telegraph"):
-        acts.append(Action("telegraph", f"Send a telegram home (${TELEGRAPH_PRICE})",
+        acts.append(Action("telegraph", f"Send a telegram (${TELEGRAPH_PRICE})",
                            g.money >= TELEGRAPH_PRICE, "Not enough money."))
     if any(mode_now(g, d.leg) is None for d in departures(g)):
-        acts.append(Action("camp", "Build a cabin and wait for spring"))
+        acts.append(Action("camp", "Build a winter cabin"))
     acts.append(Action("rest", "Rest for a day"))
     if p.kind not in ("city",):
-        acts.append(Action("hunt", "Hunt and fish for a day"))
+        acts.append(Action("hunt", "Hunt and fish"))
     return acts
 
 

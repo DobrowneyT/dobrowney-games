@@ -20,10 +20,25 @@ DISABLED = (175, 160, 135)
 
 _fonts: dict[tuple[int, bool], pygame.font.Font] = {}
 
+TEXT_SIZES = {"normal": 1.0, "large": 1.15}    # the settings screen's choices
+_text_scale = 1.0
+
+
+def set_text_size(name: str) -> None:
+    """Make every text bigger (or back to normal). Unknown names mean normal."""
+    global _text_scale
+    _text_scale = TEXT_SIZES.get(name, 1.0)
+    _fonts.clear()
+
+
+def text_size() -> str:
+    return next((k for k, v in TEXT_SIZES.items() if v == _text_scale), "normal")
+
 
 def font(size: int, bold: bool = False) -> pygame.font.Font:
     key = (size, bold)
     if key not in _fonts:
+        size = round(size * _text_scale)
         name = pygame.font.match_font("dejavuserif,liberationserif,freeserif,serif", bold=bold)
         _fonts[key] = pygame.font.Font(name, size) if name else pygame.font.Font(None, size + 6)
     return _fonts[key]
@@ -65,7 +80,8 @@ def panel(surf: pygame.Surface, rect: pygame.Rect, fill=PANEL) -> None:
 
 class Button:
     def __init__(self, rect, label: str, on_click: Callable[[], None] | None,
-                 enabled: bool = True, size: int = 19, hint: str = "", key: str = ""):
+                 enabled: bool = True, size: int = 19, hint: str = "", key: str = "",
+                 detail: str = ""):
         self.rect = pygame.Rect(rect)
         self.label = label
         self.on_click = on_click
@@ -73,13 +89,18 @@ class Button:
         self.size = size
         self.hint = hint          # shown under the label when disabled
         self.key = key            # stable name, for tests
+        self.selected = False     # the chosen one of a set of choices
+        self.detail = detail      # a second, smaller line (when the button is tall enough)
 
     def draw(self, surf: pygame.Surface, mouse: tuple[int, int]) -> None:
         hover = self.enabled and self.rect.collidepoint(mouse)
         fill = (255, 248, 230) if hover else (PANEL if self.enabled else PAPER_DARK)
+        if self.selected:
+            fill = (250, 222, 180)
         pygame.draw.rect(surf, fill, self.rect, border_radius=6)
-        pygame.draw.rect(surf, ACCENT if hover else (EDGE if self.enabled else DISABLED),
-                         self.rect, 2, border_radius=6)
+        pygame.draw.rect(surf, ACCENT if hover or self.selected else (
+            EDGE if self.enabled else DISABLED), self.rect, 3 if self.selected else 2,
+            border_radius=6)
         color = INK if self.enabled else MUTED
         f = font(self.size, bold=self.enabled)
         label = self.label
@@ -89,9 +110,11 @@ class Button:
                 label = label.rstrip() + "…"
         img = f.render(label, True, color)
         y = self.rect.centery - img.get_height() // 2
-        if self.hint and not self.enabled and self.rect.h >= 40:
-            y = self.rect.y + 4
-            h = font(14).render(self.hint, True, BAD)
+        second = (self.hint, BAD) if self.hint and not self.enabled else (
+            (self.detail, MUTED) if self.detail else None)
+        if second and self.rect.h >= 40:
+            y = self.rect.y + 3
+            h = font(14).render(second[0], True, second[1])
             surf.blit(h, (self.rect.x + 10, self.rect.bottom - h.get_height() - 3))
         surf.blit(img, (self.rect.x + 10, y))
 

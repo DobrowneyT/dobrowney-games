@@ -20,7 +20,9 @@ python3 -m dobrowney --list       # game ids
 ```
 
 **Esc** always offers *Save and quit*; **F11** toggles full screen; **M** turns the
-sound off and on (in every game). Saves go to
+sound off and on (in every game). **Settings** (on the launch pad and in every game's Esc
+menu) has the music and sound-effect volumes, large text, and full screen or window;
+they're saved for every game. Saves go to
 `~/.local/share/dobrowney-games/GAME/`, never into the game folder.
 
 ## Install on the kids' laptop (kidgames)

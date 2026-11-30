@@ -20,7 +20,7 @@ from typing import Callable
 import pygame
 
 from dobrowney import games
-from dobrowney.core import assets
+from dobrowney.core import assets, audio, settings_screen
 from dobrowney.core import widgets as w
 
 from . import updates
@@ -56,6 +56,9 @@ class Launchpad:
             self.updater.start()
         pygame.init()
         w._fonts.clear()
+        settings_screen.apply_saved()
+        self.audio = audio.Audio("launchpad")
+        self.panel: settings_screen.SettingsPanel | None = None
         self.open_window()
         self.icons = {g.id: self._icon(g.id) for g in games.GAMES}
         self.layout()
@@ -80,7 +83,16 @@ class Launchpad:
             r = pygame.Rect(x0 + (i % per_row) * (CARD_W + 30), 170 + (i // per_row) * (CARD_H + 30),
                             CARD_W, CARD_H)
             self.cards.append((r, g))
-        self.buttons = [w.Button((W - 220, H - 76, 180, 50), "Quit", self.quit, size=22, key="quit")]
+        self.buttons = [w.Button((W - 220, H - 76, 180, 50), "Quit", self.quit, size=22, key="quit"),
+                        w.Button((W - 420, H - 76, 180, 50), "Settings", self.open_settings,
+                                 size=22, key="settings")]
+
+    def open_settings(self) -> None:
+        self.panel = settings_screen.SettingsPanel(self.audio, self.close_settings,
+                                                   screen=(W, H))
+
+    def close_settings(self) -> None:
+        self.panel = None
 
     BANNER = pygame.Rect(40, H - 150, W - 80, 60)
 
@@ -129,10 +141,22 @@ class Launchpad:
         self.running = False
 
     def handle(self, e: pygame.event.Event) -> None:
-        if e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE):
+        if e.type == pygame.QUIT:
             self.quit()
+        elif e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
+            if self.panel:
+                self.close_settings()
+            else:
+                self.quit()
         elif e.type == pygame.KEYDOWN and e.key == pygame.K_F11:
-            pygame.display.toggle_fullscreen()
+            settings_screen.toggle_fullscreen()
+        elif self.audio.handle_key(e):
+            pass
+        elif self.panel:
+            if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+                for b in list(self.panel.buttons):
+                    if b.click(e.pos):
+                        return
         elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
             for b in self.banner_buttons() + self.buttons:
                 if b.click(e.pos):
@@ -155,10 +179,12 @@ class Launchpad:
             icon = self.icons.get(g.id)
             if icon:
                 s.blit(pygame.transform.smoothscale(icon, (96, 96)), (r.x + 20, r.y + 20))
-            w.text(s, g.title, (r.x + 132, r.y + 26), 26, bold=True, width=r.w - 150)
-            w.text(s, g.tagline, (r.x + 132, r.y + 92), 17, w.MUTED, width=r.w - 150)
-            w.text(s, f"Ages {g.ages}", (r.x + 20, r.y + 140), 16, w.ACCENT, bold=True)
-            w.text(s, g.subjects, (r.x + 20, r.y + 166), 16, width=r.w - 40)
+            y = r.y + 22 + w.text(s, g.title, (r.x + 132, r.y + 22), 26, bold=True,
+                                  width=r.w - 150) + 6
+            y = max(r.y + 126, y + w.text(s, g.tagline, (r.x + 132, y), 17, w.MUTED,
+                                          width=r.w - 150) + 8)
+            w.text(s, f"Ages {g.ages}", (r.x + 20, y), 16, w.ACCENT, bold=True)
+            w.text(s, g.subjects, (r.x + 20, y + 26), 16, width=r.w - 40)
             if self.updating:
                 w.text(s, "Please wait", (r.right - 140, r.bottom - 34), 16, w.MUTED, bold=True)
             else:
@@ -174,8 +200,12 @@ class Launchpad:
             for b in self.banner_buttons():
                 b.draw(s, mouse)
         if self.message:
-            w.text(s, self.message, (40, H - 64), 18, w.BAD, width=W - 300)
-        w.text(s, "Esc: quit   F11: full screen", (40, H - 30), 14, w.MUTED)
+            w.text(s, self.message, (40, H - 64), 18, w.BAD, width=W - 460)
+        w.text(s, "Esc: quit   F11: full screen   M: sound on/off", (40, H - 30), 14, w.MUTED)
+        if self.panel:
+            self.panel.draw(s)
+            for b in self.panel.buttons:
+                b.draw(s, mouse)
 
     def run(self) -> None:
         clock = pygame.time.Clock()

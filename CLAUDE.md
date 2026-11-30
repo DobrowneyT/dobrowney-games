@@ -46,7 +46,9 @@ dobrowney/games/__init__.py GAMES: id, title, tagline, ages, subjects (the regis
 dobrowney/core/             shared: widgets.py (colours, fonts, Button, TextField, text),
                             saves.py (~/.local/share/dobrowney-games/GAME), assets.py,
                             audio.py (effects, loops, music, M = mute), settings.py
-                            (~/.local/share/dobrowney-games/settings.json, all games)
+                            (~/.local/share/dobrowney-games/settings.json, all games),
+                            settings_screen.py (the Settings panel: volumes, mute, text
+                            size, full screen; opened from the launch pad and Esc menus)
 dobrowney/launchpad/app.py  the picker; runs each game as its own process
 dobrowney/launchpad/updates.py  offers new versions via kidgames' files in
                             /var/lib/kidgames (DOBROWNEY_UPDATE_DIR in tests)

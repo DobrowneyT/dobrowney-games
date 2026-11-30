@@ -282,54 +282,103 @@ class JourneyScreen(Screen):
         else:
             self.run(engine.do, self.g, key, self.app.rng)
 
+    # -- the right-hand column, measured with the current fonts (text size, party size)
+    def where_text(self) -> str:
+        g = self.g
+        if g.leg:
+            leg = g.current_leg()
+            to = world.PLACES[leg.end].name
+            mode = engine.mode_now(g, leg) or leg.mode
+            how = "on the river ice" if mode != leg.mode else world.MODE_WORDS[leg.mode]
+            return f"Travelling {how} to {to}: {leg.km - g.km_done:,.0f} km to go."
+        return world.PLACES[g.place].blurb
+
+    def extras_text(self) -> str:
+        g = self.g
+        nh = g.supplies["horses"]
+        extras = [f"{nh} horse{'s' * (nh > 1)}" if nh else "",
+                  "a boat" if g.boat else "",
+                  f"{g.supplies['clothing']} warm clothes", f"{g.supplies['medicine']} medicine",
+                  "tools" if g.supplies["tools"] else "no tools",
+                  "a dog" if g.flag("dog") else "", "a kitten" if g.flag("kitten") else ""]
+        return ", ".join(e for e in extras if e)
+
+    def plan(self) -> dict[str, int]:
+        """The y of each part of the column."""
+        g, pw = self.g, self.PW
+        ls = lambda size, bold=False: w.font(size, bold).get_linesize()  # noqa: E731
+        y = {"date": 14}
+        y["name"] = y["date"] + ls(22, True)
+        y["where"] = y["name"] + (ls(26, True) if g.place else 0)
+        y["money"] = y["where"] + len(w.wrap(self.where_text(), w.font(15), pw)) * ls(15) + 8
+        y["extras"] = y["money"] + ls(18, True)
+        y["party"] = y["extras"] + len(w.wrap(self.extras_text(), w.font(15), pw)) * ls(15) + 6
+        y["row"] = ls(17, True)                     # one traveller
+        y["pace"] = y["party"] + y["row"] * len(g.party) + 6
+        y["prompt"] = y["pace"] + 42
+        note = ""
+        if g.leg and not (self.auto or g.pending):
+            note = g.current_leg().note
+        elif g.place and not g.pending:
+            note = "What will you do?"
+        y["actions"] = y["prompt"] + (len(w.wrap(note, w.font(16), pw)) * ls(16) + 6
+                                      if note else 0)
+        y["note"] = note
+        return y
+
     def layout(self):
         g = self.g
         x, pw = self.X, self.PW
+        half = pw // 2 - 4
+        p = self.plan()
         bs: list[w.Button] = []
-        y = 300
-        bs.append(w.Button((x, y, pw // 2 - 4, 34), f"Pace: {g.pace}",
+        bs.append(w.Button((x, p["pace"], half, 34), f"Pace: {g.pace}",
                            lambda: self.cycle("pace", list(PACES)), size=17, key="pace"))
-        bs.append(w.Button((x + pw // 2 + 4, y, pw // 2 - 4, 34), f"Food: {g.rations}",
+        bs.append(w.Button((x + pw // 2 + 4, p["pace"], half, 34), f"Food: {g.rations}",
                            lambda: self.cycle("rations", list(RATIONS)), size=17, key="rations"))
-        y = 392
+        y, bottom = p["actions"], H - 70
         if g.over or g.pending:
             pass
         elif self.auto:
             bs.append(w.Button((x, y, pw, 48), "Stop", self.stop, size=22, key="stop"))
-        elif g.leg:
-            leg = g.current_leg()
-            bs.append(w.Button((x, y, pw // 2 - 4, 48), "Travel one day", self.travel,
-                               size=20, key="travel"))
-            bs.append(w.Button((x + pw // 2 + 4, y, pw // 2 - 4, 48), "Keep going",
-                               self.keep_going, size=20, key="keep"))
-            y += 58
-            for a in engine.actions(g):
-                bs.append(w.Button((x, y, pw, 38), a.label, lambda k=a.key: self.do(k),
-                                   a.ok, hint=a.why, key=a.key))
-                y += 44
-            del leg
         else:
-            for a in engine.actions(g):
-                bs.append(w.Button((x, y, pw, 36 if a.ok else 44), a.label,
-                                   lambda k=a.key: self.do(k), a.ok, hint=a.why, size=18,
-                                   key=a.key))
-                y += 42 if a.ok else 50
-            y += 6
-            for d in engine.departures(g):
-                p = world.PLACES[d.leg.end]
+            acts = engine.actions(g)
+            deps = [] if g.leg else engine.departures(g)
+            rows = (len(acts) + 1) // 2 + (1 if g.leg else 0)
+            # buttons get shorter if there are a lot of them (never under 30 px)
+            need = rows * 50 + len(deps) * 52
+            h = max(30, min(44, 44 - (need - (bottom - y)) // max(1, rows + len(deps))))
+            size = 18 if h >= 36 else 16
+            if g.leg:
+                bs.append(w.Button((x, y, half, h + 4), "Travel one day", self.travel,
+                                   size=size + 2, key="travel"))
+                bs.append(w.Button((x + pw // 2 + 4, y, half, h + 4), "Keep going",
+                                   self.keep_going, size=size + 2, key="keep"))
+                y += h + 10
+            for i, a in enumerate(acts):
+                bx = x if i % 2 == 0 else x + pw // 2 + 4
+                bs.append(w.Button((bx, y, half, h), a.label, lambda k=a.key: self.do(k),
+                                   a.ok, hint=a.why, size=size, key=a.key))
+                if i % 2 == 1 or i == len(acts) - 1:
+                    y += h + 6
+            y += 4
+            for d in deps:
+                pl = world.PLACES[d.leg.end]
                 how = world.MODE_WORDS[engine.mode_now(g, d.leg) or d.leg.mode]
                 if engine.mode_now(g, d.leg) != d.leg.mode and engine.mode_now(g, d.leg):
                     how = "on foot over the ice"
-                label = f"Go to {p.name} {how}, about {d.days} day{'s' * (d.days > 1)}"
+                detail = f"about {d.days} day{'s' * (d.days > 1)}"
                 if d.fare:
-                    label += f", ${d.fare:,.0f}"
-                bs.append(w.Button((x, y, pw, 48 if not d.ok else 40), label,
+                    detail += f", ${d.fare:,.0f}"
+                bh = max(h + 4, 46)
+                bs.append(w.Button((x, y, pw, bh), f"Go to {pl.name} {how}",
                                    lambda k=d.leg.end: self.run(engine.depart, self.g, k),
-                                   d.ok, hint=d.why, size=17, key=f"go:{d.leg.end}"))
-                y += 56 if not d.ok else 46
-        bs.append(w.Button((x, H - 60, pw // 2 - 4, 44), "Diary", lambda: self.app.set_screen(
+                                   d.ok, hint=d.why, size=size - 1, key=f"go:{d.leg.end}",
+                                   detail=detail))
+                y += bh + 6
+        bs.append(w.Button((x, H - 60, half, 44), "Diary", lambda: self.app.set_screen(
             DiaryScreen(self.app)), size=20, key="diary"))
-        bs.append(w.Button((x + pw // 2 + 4, H - 60, pw // 2 - 4, 44), "Menu",
+        bs.append(w.Button((x + pw // 2 + 4, H - 60, half, 44), "Menu",
                            self.app.menu, size=20, key="menu"))
         self.buttons = bs
 
@@ -338,56 +387,40 @@ class JourneyScreen(Screen):
         background(surf)
         self.map.draw(surf, g)
         x, pw = self.X, self.PW
-        w.text(surf, f"{g.day:%A, %B} {g.day.day}, {g.day.year}", (x, 18), 22, bold=True)
-        if g.leg:
-            leg = g.current_leg()
-            to = world.PLACES[leg.end].name
-            mode = engine.mode_now(g, leg) or leg.mode
-            how = "on the river ice" if mode != leg.mode else world.MODE_WORDS[leg.mode]
-            left = leg.km - g.km_done
-            where = f"Travelling {how} to {to}: {left:,.0f} km to go."
-        else:
-            p = world.PLACES[g.place]
-            where = p.blurb
-            w.text(surf, p.name + ("  (USA)" if p.country == "USA" else ""), (x, 48), 26,
-                   w.ACCENT, bold=True)
-        y = 84 if g.place else 50
-        y += w.text(surf, where, (x, y), 16, width=pw)
-        y = max(y + 6, 160)
-        # supplies
+        p = self.plan()
+        w.text(surf, f"{g.day:%A, %B} {g.day.day}, {g.day.year}", (x, p["date"]), 22, bold=True)
+        if g.place:
+            pl = world.PLACES[g.place]
+            w.text(surf, pl.name + ("  (USA)" if pl.country == "USA" else ""), (x, p["name"]),
+                   26, w.ACCENT, bold=True)
+        w.text(surf, self.where_text(), (x, p["where"]), 15, width=pw)
         people = max(1, len(g.living))
         days = g.supplies["food"] / (FOOD_PER_DAY[g.rations] * people)
-        food_color = w.BAD if days < 14 else w.INK
-        w.text(surf, f"Money ${g.money:,.2f}", (x, y), 18, w.GOOD, bold=True)
-        w.text(surf, f"Food {g.supplies['food']:,} lb ({days:,.0f} days)", (x + 200, y), 18,
-               food_color, bold=True)
-        y += 26
-        nh = g.supplies["horses"]
-        extras = [f"{nh} horse{'s' * (nh > 1)}" if nh else "",
-                  "a boat" if g.boat else "",
-                  f"{g.supplies['clothing']} warm clothes", f"{g.supplies['medicine']} medicine",
-                  "tools" if g.supplies["tools"] else "no tools",
-                  "a dog" if g.flag("dog") else "", "a kitten" if g.flag("kitten") else ""]
-        w.text(surf, ", ".join(e for e in extras if e), (x, y), 16, w.MUTED, width=pw)
-        y += 24
-        # party
-        y = 216
-        for p in g.party:
-            word, color = w.health_word(p.health)
-            w.text(surf, p.name, (x, y), 18, bold=True)
-            bar = pygame.Rect(x + 150, y + 5, 170, 12)
+        w.text(surf, f"Money ${g.money:,.2f}", (x, p["money"]), 18, w.GOOD, bold=True)
+        food = f"Food {g.supplies['food']:,} lb ({days:,.0f} days)"
+        fx = x + w.font(18, True).size(f"Money ${g.money:,.2f}")[0] + 24
+        w.text(surf, food, (fx, p["money"]), 18, w.BAD if days < 14 else w.INK, bold=True)
+        w.text(surf, self.extras_text(), (x, p["extras"]), 15, w.MUTED, width=pw)
+        y = p["party"]
+        name_w = 150
+        for person in g.party:
+            word, color = w.health_word(person.health)
+            name = person.name
+            while w.font(17, True).size(name)[0] > name_w - 8 and len(name) > 2:
+                name = name[:-2] + "…"
+            w.text(surf, name, (x, y), 17, bold=True)
+            bar = pygame.Rect(x + name_w, y + p["row"] // 2 - 6, 160, 12)
             pygame.draw.rect(surf, w.PAPER, bar)
-            if p.alive:
-                pygame.draw.rect(surf, color, (bar.x, bar.y, int(bar.w * p.health / 100), bar.h))
+            if person.alive:
+                pygame.draw.rect(surf, color, (bar.x, bar.y, int(bar.w * person.health / 100),
+                                               bar.h))
             pygame.draw.rect(surf, w.EDGE, bar, 1)
-            w.text(surf, word + (", sick" if p.sick else ""), (x + 330, y), 16, color)
-            y += 26
-        w.text(surf, "Click to change:", (x, 344), 14, w.MUTED)
-        if g.leg and not (self.auto or g.pending):
-            leg = g.current_leg()
-            w.text(surf, leg.note, (x, 364), 16, w.MUTED, width=pw)
-        elif g.place and not g.pending:
-            w.text(surf, "What will you do?", (x, 364), 18, bold=True)
+            w.text(surf, word + (", sick" if person.sick else ""), (bar.right + 10, y), 15, color)
+            y += p["row"]
+        if p["note"]:
+            bold = p["note"] == "What will you do?"
+            w.text(surf, p["note"], (x, p["prompt"]), 16, w.INK if bold else w.MUTED,
+                   bold=bold, width=pw)
 
 
 # ---- talking to people ------------------------------------------------------------------

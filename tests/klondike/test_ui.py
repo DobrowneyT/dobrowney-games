@@ -142,12 +142,12 @@ def test_menu_saves_and_continue_resumes(app, tmp_path):
     click(app, "go:calgary")
     app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
     assert app.popups[0].title == "Menu"
-    click(app, "popup:1")                     # save and go to the start screen
+    click(app, "popup:2")                     # save and go to the start screen
     assert isinstance(app.screen, screens.TitleScreen)
     click(app, "continue")
     assert app.game.leg == ("winnipeg", "calgary")
     app.menu()
-    click(app, "popup:2")                     # save and quit
+    click(app, "popup:3")                     # save and quit
     assert not app.running
     assert state.load(tmp_path / "save.json").leg == ("winnipeg", "calgary")
 
@@ -266,3 +266,22 @@ def test_music_for_the_title_the_journey_and_the_end(app):
     click(app, "title")
     app.frame([])
     assert app.audio._music == "title"
+
+
+def test_settings_from_the_esc_menu(app):
+    start(app)
+    click(app, "leave")
+    app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+    click(app, "popup:1")                     # Settings
+    assert app.popups[0].title == "Settings"
+    before = app.audio.music_volume
+    click(app, "music-")
+    assert app.audio.music_volume < before
+    click(app, "text:large")
+    app.draw()
+    app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+    assert not app.popups                     # Esc closes it, back to the game
+    app.menu()
+    click(app, "popup:1")
+    click(app, "settings:done")
+    assert not app.popups and isinstance(app.screen, screens.JourneyScreen)
