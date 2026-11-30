@@ -131,6 +131,9 @@ class FishScene:
                 self.audio.play("popup", 0.5)                    # the swish of the cast
         return True
 
+    def key(self, e: pygame.event.Event) -> None:
+        """Keys do nothing here (the mouse does it all); hunting looks around with them."""
+
     def step(self, dt: float, mouse=None, pressed: bool = False) -> None:
         dt = min(dt, 0.1)
         self.t += dt

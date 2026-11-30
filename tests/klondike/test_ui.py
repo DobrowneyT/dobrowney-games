@@ -531,3 +531,23 @@ def test_a_fishing_trip_by_clicking(app):
     click(app, "fish:done")
     assert isinstance(app.screen, screens.JourneyScreen) and g.day > day
     assert g.supplies["food"] >= food + 6 - 10 and "pike" in g.diary[-1].text
+
+
+@pytest.mark.parametrize("trip", ["hunt", "fish"])
+def test_trips_survive_every_kind_of_event(app, trip):
+    """Real play sends mouse movements, button releases and keys too (it crashed once)."""
+    from dobrowney.games.klondike.ui.hunt import FishScreen, HuntScreen
+    start(app)
+    click(app, "leave")
+    app.game.place = "calgary"
+    app.set_screen((HuntScreen if trip == "hunt" else FishScreen)(app))
+    events = [pygame.event.Event(pygame.MOUSEMOTION, pos=(700, 400), rel=(5, 5), buttons=(0, 0, 0)),
+              pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(800, 450)),
+              pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=(800, 450)),
+              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_LEFT),
+              pygame.event.Event(pygame.KEYUP, key=pygame.K_LEFT),
+              pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=1),
+              pygame.event.Event(pygame.TEXTINPUT, text="a")]
+    for _ in range(30):
+        app.frame(events)
+    assert app.running
