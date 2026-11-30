@@ -147,9 +147,6 @@ Ask these when the owner is around; don't guess.
 - **#13 playable Dawson summer**: how long (minutes of play), which activities first
   (claim, business, gold panning), and what ends it? Write `docs/klondike-dawson.md` as a
   short design for the owner to approve, then mark it ready.
-- **#31 create travellers and recruit companions**: confirm the professions and perks
-  (can two share one?), which extra details (hometown, age group, portrait), whether
-  professions change starting money, and whether companions cost something / can leave.
 - **#18–#24 new games**: each needs a one-page design (`docs/<id>-design.md`: goal,
   what the kid learns, main screens, the first playable slice) agreed with the owner before
   code. Ask which game comes next.
