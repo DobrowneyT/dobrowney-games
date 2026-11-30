@@ -161,6 +161,26 @@ def shot(secs: float = 0.9) -> np.ndarray:
     return peak_to(crack + 0.8 * thump + echo, -3)
 
 
+def plop(secs: float = 0.7) -> np.ndarray:
+    """A lure (or a fish) landing in the water: a low bloop and a little spray."""
+    t = np.arange(int(secs * SR)) / SR
+    own = np.random.default_rng(1899)
+    bloop = np.sin(2 * np.pi * (180 + 260 * np.exp(-t / 0.05)) * t) * np.exp(-t / 0.09)
+    spray = band(own.standard_normal(len(t)).astype(np.float32), 1500, 7000) * envelope(secs, 0.004, 0.08)
+    return peak_to(bloop + 0.35 * spray, -4)
+
+
+def reel(secs: float = 1.2) -> np.ndarray:
+    """A fishing reel's ratchet, clicking evenly (a loop)."""
+    out = silence(secs)
+    own = np.random.default_rng(1900)
+    click = band(own.standard_normal(int(0.012 * SR)).astype(np.float32), 2000, 8000) \
+        * envelope(0.012, 0.0005, 0.003)
+    for i in range(int(secs / 0.05)):
+        put(out, peak_to(click, -10 + own.uniform(-2, 0)), i * 0.05)
+    return out
+
+
 def hiss(secs: float = 1.6) -> np.ndarray:
     """Steam let out of the engine as the train stops."""
     return peak_to(band(noise(secs), 2500, 9000) * envelope(secs, 0.06, 0.45), -1)
@@ -247,6 +267,8 @@ def main(src: Path) -> None:
     save("page", peak_to(load(rpg / "bookFlip2.ogg"), -4))
     save("popup", peak_to(load(ui / "maximize_009.ogg"), -8))
     save("shot", shot())
+    save("splash", plop())
+    save("reel", reel())
 
     # -- loops while travelling
     river = load(c / "Shallow_small_river_with_stony_riverbed.ogg")

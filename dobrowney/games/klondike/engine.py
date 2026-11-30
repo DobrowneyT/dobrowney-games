@@ -10,7 +10,7 @@ import random
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from dobrowney.core import hunting
+from dobrowney.core import fishing, hunting
 
 from . import events, portraits, voices, world
 from .people import PEOPLE, people_at
@@ -583,6 +583,84 @@ def hunted(g: Game, rng: random.Random, r: hunting.Result) -> list[Message]:
         who.health = max(1, who.health - FRIGHT_HEALTH)
         text += (f" A {hunting.SPECIES[r.fright].name} ran at us! Everyone got away, but "
                  f"{who.name} got a terrible fright and scraped a knee running.")
+    g.write(text)
+    return msgs
+
+
+# ---- fishing yourself (the mini-game) ------------------------------------------------------
+BASIN = {   # which waters each place is on
+    **dict.fromkeys(["vancouver", "skagway", "dyea", "wrangell", "telegraph_creek", "ashcroft",
+                     "quesnel", "hazelton"], "pacific"),
+    **dict.fromkeys(["bennett", "miles_canyon", "hootalinqua", "five_finger", "fort_selkirk",
+                     "stewart_river", "dawson", "teslin", "pelly_banks"], "yukon"),
+    **dict.fromkeys(["athabasca_landing", "fort_smith", "fort_simpson", "fort_mcpherson",
+                     "wind_river", "peace_river", "fort_st_john", "fort_nelson"], "mackenzie"),
+    **dict.fromkeys(["winnipeg", "calgary", "edmonton"], "prairie"),
+    **dict.fromkeys(["white_pass", "chilkoot"], ""),                    # no water up there
+}
+LAKES = {"bennett", "teslin"}
+LAKE_LEGS = {("bennett", "miles_canyon"), ("miles_canyon", "hootalinqua"),
+             ("teslin", "hootalinqua"), ("fort_smith", "fort_simpson")}
+FISH = {
+    "pacific": [("salmon", 4), ("trout", 3)],
+    "yukon": [("grayling", 4), ("whitefish", 3), ("trout", 2), ("pike", 2), ("salmon", 3)],
+    "mackenzie": [("whitefish", 4), ("pike", 3), ("grayling", 3), ("trout", 2)],
+    "prairie": [("pike", 3), ("trout", 3), ("whitefish", 2)],
+}
+SALMON_MONTHS = {"pacific": (6, 7, 8, 9, 10), "yukon": (7, 8, 9)}
+
+
+def fish_water(g: Game) -> tuple[str, bool]:
+    """(which basin, a lake?) where the party is; basin "" means no fishing here."""
+    leg = g.current_leg()
+    if leg:
+        if leg.mode == world.PASS:
+            return "", False
+        return BASIN[leg.end] or BASIN[leg.start], (leg.start, leg.end) in LAKE_LEGS
+    return BASIN[g.place], g.place in LAKES
+
+
+def can_fish_yourself(g: Game) -> bool:
+    return bool(fish_water(g)[0])
+
+
+def fish_setup(g: Game) -> fishing.Setup:
+    basin, lake = fish_water(g)
+    winter = world.is_winter(g.day)
+    fish = []
+    for key, n in FISH.get(basin, []):
+        if key == "salmon" and (lake or winter or g.day.month not in SALMON_MONTHS.get(basin, ())):
+            continue                                  # salmon only in their run, in rivers
+        if lake and key in ("pike", "trout"):
+            n += 2                                    # lakes: more pike and trout,
+        if lake and key == "grayling":
+            n = max(1, n - 2)                         # fewer grayling
+        fish.append((key, n))
+    able = [p for p in g.living if p.health >= 30 and not p.sick] or g.living[:1]
+    return fishing.Setup(fish, land=hunt_habitat(g), lake=lake, winter=winter,
+                         carry_lb=CARRY_PER_HUNTER * len(able))
+
+
+def red_salmon(g: Game) -> bool:
+    """Late in the summer, salmon turn red to spawn."""
+    return g.day.month in (8, 9)
+
+
+def fished(g: Game, rng: random.Random, r: fishing.Result) -> list[Message]:
+    """A day of fishing with the mini-game is over: bring the fish back."""
+    if g.pending or g.over:
+        raise Refused("Not now.")
+    msgs = pass_day(g, rng, "rest")
+    if g.over:
+        return msgs
+    g.supplies["food"] += r.carried_lb
+    if r.carried_lb:
+        g.days_since_fresh = 0                        # fresh food: no scurvy
+        text = f"We went fishing and caught {r.words()}: {r.carried_lb} lb of fresh fish."
+    else:
+        text = "We fished all day but nothing would bite."
+    if r.wasted_lb:
+        text += f" We let {r.wasted_lb} lb go, more than we could carry."
     g.write(text)
     return msgs
 

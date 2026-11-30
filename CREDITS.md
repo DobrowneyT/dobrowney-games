@@ -43,6 +43,8 @@ here", same licence as the games). All the recordings are CC0 or public domain.
 | `page.ogg` | K1 (`bookFlip2`) |
 | `popup.ogg` | K3 (`maximize_009`) |
 | `shot.ogg` | Made here (the hunting mini-game's rifle, far off) |
+| `splash.ogg` | Made here (a lure or a fish landing in the water) |
+| `reel.ogg` | Made here (a fishing reel's ratchet, a loop) |
 
 | | Recording | By | Licence |
 | --- | --- | --- | --- |

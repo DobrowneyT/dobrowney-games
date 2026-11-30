@@ -412,3 +412,50 @@ def test_a_fright_is_only_a_fright():
     assert all(p.alive for p in g.party)
     assert min(p.health for p in g.party) >= 100 - engine.FRIGHT_HEALTH
     assert "bear ran at us" in g.diary[-1].text
+
+
+# ---- fishing yourself ---------------------------------------------------------------------
+from dobrowney.core import fishing  # noqa: E402
+
+
+def at_place(place, month=8, day=10):
+    g = new_game(["A", "B", "C"])
+    g.place, g.day = place, date(1898, month, day)
+    return g
+
+
+def kinds(g):
+    return {k for k, _ in engine.fish_setup(g).fish}
+
+
+def test_salmon_run_only_in_their_season_and_rivers():
+    assert "salmon" in kinds(at_place("dawson", 8))           # the Yukon's run: July to September
+    assert "salmon" not in kinds(at_place("dawson", 6))
+    assert "salmon" in kinds(at_place("wrangell", 6))         # the coast: June to October
+    assert "salmon" not in kinds(at_place("bennett", 8))      # not in the lakes
+    assert "salmon" not in kinds(at_place("fort_simpson", 8)) # not in the Mackenzie
+    assert engine.red_salmon(at_place("dawson", 8)) and not engine.red_salmon(at_place("dawson", 7))
+
+
+def test_lakes_have_more_pike_and_winter_is_ice_fishing():
+    lake = dict(engine.fish_setup(at_place("bennett")).fish)
+    river = dict(engine.fish_setup(at_place("dawson")).fish)
+    assert lake["pike"] > river["pike"] and engine.fish_setup(at_place("bennett")).lake
+    s = engine.fish_setup(at_place("teslin", 1))
+    assert s.winter and "salmon" not in {k for k, _ in s.fish}
+
+
+def test_no_fishing_on_the_passes():
+    assert not engine.can_fish_yourself(at_place("chilkoot"))
+    g = new_game(["A", "B", "C"])
+    g.place, g.leg = None, ("dyea", "chilkoot")
+    assert not engine.can_fish_yourself(g)
+    assert engine.can_fish_yourself(at_place("calgary"))
+
+
+def test_fresh_fish_for_supper():
+    g = at_place("dawson")
+    g.supplies["food"], g.days_since_fresh = 100, 80
+    engine.fished(g, random.Random(1), fishing.Result(30, 25, 5, {"grayling": 3, "salmon": 1}))
+    assert g.supplies["food"] == 100 - round(3.2 * 3) + 25 and g.days_since_fresh == 0
+    assert "3 grayling and a salmon" in g.diary[-1].text and "let 5 lb go" in g.diary[-1].text

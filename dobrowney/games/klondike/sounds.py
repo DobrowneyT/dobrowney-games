@@ -13,11 +13,12 @@ LEAVE = {world.TRAIN: "train_leave", world.STEAMER: "ship_leave",
          world.RIVERBOAT: "riverboat_leave"}
 ARRIVE = {world.TRAIN: "train_arrive", world.STEAMER: "ship_arrive",
           world.RIVERBOAT: "riverboat_arrive"}
-COINS, PAGE, POPUP, SHOT = "coins", "page", "popup", "shot"
-EFFECTS = sorted({*LEAVE.values(), *ARRIVE.values(), COINS, PAGE, POPUP, SHOT})
+COINS, PAGE, POPUP, SHOT, SPLASH = "coins", "page", "popup", "shot", "splash"
+EFFECTS = sorted({*LEAVE.values(), *ARRIVE.values(), COINS, PAGE, POPUP, SHOT, SPLASH})
 
 # loops while travelling
-LOOPS = ["train", "steamer", "riverboat", "rowing", "walk", "climb", "walk_snow"]
+LOOPS = ["train", "steamer", "riverboat", "rowing", "walk", "climb", "walk_snow",
+         "reel"]                     # (the fishing reel's clicking)
 LOOP_FOR_MODE = {world.TRAIN: "train", world.STEAMER: "steamer",
                  world.RIVERBOAT: "riverboat", world.BOAT: "rowing",
                  world.UPRIVER: "rowing", world.PASS: "climb", world.TRAIL: "walk"}

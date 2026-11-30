@@ -415,9 +415,10 @@ def test_without_bullets_only_the_quick_hunt(app):
     app.set_screen(screens.JourneyScreen(app))
     click(app, "hunt")
     labels = [b.label for b in app.popups[0].buttons]
-    assert labels[0].startswith("Let the others") and "no bullets" in app.popups[0].body
+    assert not any(l.startswith("Go hunting") for l in labels) and "no bullets" in app.popups[0].body
+    assert labels[0] == "Go fishing yourself"            # fishing needs no bullets
     day = app.game.day
-    click(app, "popup:0")
+    click(app, f"popup:{labels.index('Let the others hunt and fish (quick)')}")
     assert app.game.day > day                            # a day of hunting went by
 
 
@@ -497,3 +498,36 @@ def test_people_and_the_mounties_have_faces(app):
                       portrait=portraits.SPEAKERS["mountie"])])
     app.draw()
     assert app.popups[0].portrait == "people/mountie_wp"
+
+
+def test_a_fishing_trip_by_clicking(app):
+    from dobrowney.core import fishing as F
+    from dobrowney.games.klondike.ui.hunt import FishScreen
+    start(app)
+    click(app, "leave")
+    g = app.game
+    g.place, food, day = "calgary", g.supplies["food"], g.day
+    app.set_screen(screens.JourneyScreen(app))
+    click(app, "hunt")
+    click(app, f"popup:{[b.label for b in app.popups[0].buttons].index('Go fishing yourself')}")
+    assert isinstance(app.screen, FishScreen)
+    scene = app.screen.scene
+    app.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(800, 450)))   # cast
+    assert scene.game.state == "casting"
+    f = F.Fish(F.SPECIES["pike"], 700, 450, 0, 6, 1)          # a pike takes the bait
+    scene.game.fish, scene.game.hooked, scene.game.state = [f], f, "bite"
+    app.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(800, 450)))   # strike
+    assert scene.game.state == "fighting"
+    reel = True
+    for _ in range(30 * 20):                                  # reel in, carefully
+        reel = scene.game.tension < (0.85 if reel else 0.6)
+        scene.step(1 / 30, (800, 450), pressed=reel)
+        if scene.game.state != "fighting":
+            break
+    assert scene.game.bag == {"pike": 1} and "splash" in app.audio.played
+    app.draw()
+    click(app, "fish:stop")
+    app.frame([])
+    click(app, "fish:done")
+    assert isinstance(app.screen, screens.JourneyScreen) and g.day > day
+    assert g.supplies["food"] >= food + 6 - 10 and "pike" in g.diary[-1].text
