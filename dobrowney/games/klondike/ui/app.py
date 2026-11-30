@@ -57,6 +57,7 @@ class App:
         self.day_ms = day_ms
         self.game: state.Game | None = None
         self.popups: list[Popup] = []
+        self.map_whole = False          # the journey map: whole journey or a close-up
         self.running = True
         self.screen: screens.Screen = screens.TitleScreen(self)
         self.screen.layout()

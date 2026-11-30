@@ -354,3 +354,19 @@ def test_choose_2_to_5_travellers(app):
     app.draw()                                       # five travellers fit on the screen
     keys = [b.key for b in app.screen.buttons]
     assert "go:calgary" in keys and "diary" in keys
+
+
+def test_the_map_shows_a_close_up_or_the_whole_journey(app):
+    from dobrowney.games.klondike import regions
+    start(app)
+    click(app, "leave")
+    s = app.screen
+    assert s.map.region.key == "prairie" and s.map.picture("prairie") is not None
+    click(app, "map")                                   # "Whole map"
+    assert app.map_whole and s.map.region is regions.WHOLE
+    assert next(b for b in s.buttons if b.key == "map").label == "Close-up"
+    click(app, "diary")
+    click(app, "back")                                  # still the whole journey
+    assert app.screen.map.region is regions.WHOLE
+    click(app, "map")
+    assert app.screen.map.region.key == "prairie"

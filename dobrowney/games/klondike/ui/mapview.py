@@ -1,7 +1,9 @@
-"""The journey map: places, routes and the party, drawn on old paper.
+"""The journey map: places, routes and the party, drawn over an 1897 map.
 
-Version 0.1 draws everything from the place coordinates; a filtered public-domain
-1898 map image will go underneath later.
+The map shows a close-up of the part of the country the party is in (regions.py), on a
+pre-made picture of the old maps for that region (assets/klondike/maps/, made by
+tools/make_klondike_maps.py), or the whole journey. Without the pictures it falls back
+to a simple drawn map.
 """
 from __future__ import annotations
 
@@ -9,12 +11,10 @@ import math
 
 import pygame
 
-from .. import world
+from .. import regions, world
 from ..state import Game
+from dobrowney.core import assets
 from dobrowney.core import widgets as w
-
-LAT = (48.0, 68.5)
-LON = (-147.0, -92.0)
 
 # rough outlines, (lat, lon), for orientation only
 COAST = [(48.4, -124.7), (50.0, -127.5), (51.5, -128.0), (53.0, -129.5), (54.5, -130.5),
@@ -37,20 +37,24 @@ MODE_STYLE = {   # colour, width, dash length (0 = solid)
 ALWAYS_LABEL = {"winnipeg", "vancouver", "edmonton", "dawson", "skagway"}
 
 
+# shared by every MapView (a new one comes with each journey screen): load once
+_pictures: dict[str, pygame.Surface | None] = {}
+_labels: dict[tuple, pygame.Surface] = {}
+
+
 class MapView:
     def __init__(self, rect: pygame.Rect):
         self.rect = pygame.Rect(rect)
-        lat0 = math.radians(sum(LAT) / 2)
-        span_x = (LON[1] - LON[0]) * math.cos(lat0)
-        span_y = LAT[1] - LAT[0]
-        self.scale = min((self.rect.w - 40) / span_x, (self.rect.h - 40) / span_y)
-        self.cos = math.cos(lat0)
-        self.ox = self.rect.x + (self.rect.w - span_x * self.scale) / 2
-        self.oy = self.rect.y + (self.rect.h - span_y * self.scale) / 2
+        self.whole = False                  # the whole journey instead of a close-up
+        self.show(regions.WHOLE)
+
+    def show(self, region: regions.Region) -> None:
+        self.region = region
+        self.proj = regions.Projection(region, self.rect.size)
 
     def xy(self, lat: float, lon: float) -> tuple[int, int]:
-        return (int(self.ox + (lon - LON[0]) * self.cos * self.scale),
-                int(self.oy + (LAT[1] - lat) * self.scale))
+        x, y = self.proj.xy(lat, lon)
+        return int(self.rect.x + x), int(self.rect.y + y)
 
     def place_xy(self, key: str) -> tuple[int, int]:
         p = world.PLACES[key]
@@ -64,22 +68,43 @@ class MapView:
             return int(a[0] + (b[0] - a[0]) * t), int(a[1] + (b[1] - a[1]) * t)
         return self.place_xy(g.place or "winnipeg")
 
+    def picture(self, key: str) -> pygame.Surface | None:
+        if key not in _pictures:
+            try:
+                img = pygame.image.load(str(assets.asset("klondike", "maps", f"{key}.jpg")))
+                _pictures[key] = img.convert() if pygame.display.get_surface() else img
+            except (pygame.error, FileNotFoundError):
+                _pictures[key] = None
+        return _pictures[key]
+
+    def label(self, text: str, bold: bool, color) -> pygame.Surface:
+        """Text with a paper-coloured edge, so it reads on top of the old map."""
+        key = (text, bold, color, w.text_size())
+        if key not in _labels:
+            f = w.font(14, bold)
+            img, edge = f.render(text, True, color), f.render(text, True, (246, 236, 212))
+            out = pygame.Surface((img.get_width() + 4, img.get_height() + 4), pygame.SRCALPHA)
+            for dx in (0, 2, 4):
+                for dy in (0, 2, 4):
+                    out.blit(edge, (dx, dy))
+            out.blit(img, (2, 2))
+            _labels[key] = out
+        return _labels[key]
+
+    def in_view(self, key: str) -> bool:
+        return self.rect.collidepoint(self.place_xy(key))
+
     def draw(self, surf: pygame.Surface, g: Game) -> None:
-        w.panel(surf, self.rect, w.PAPER)
+        region = regions.WHOLE if self.whole else regions.region_for(g)
+        if region is not self.region:
+            self.show(region)
         clip = surf.get_clip()
+        pic = self.picture(region.key)
+        if pic:
+            surf.blit(pic, self.rect)
+        else:
+            self._drawn_background(surf)
         surf.set_clip(self.rect.inflate(-4, -4))
-        # sea: everything west of the coast line
-        sea = [self.xy(*p) for p in COAST] + [self.xy(60.1, -150), self.xy(40, -150)]
-        pygame.draw.polygon(surf, (205, 214, 205), sea)
-        pygame.draw.lines(surf, (120, 140, 140), False, [self.xy(*p) for p in COAST], 2)
-        for line in BORDERS:
-            pts = [self.xy(*p) for p in line]
-            for a, b in zip(pts, pts[1:]):
-                _dashed(surf, (170, 140, 120), a, b, 1, 5)
-        text_y = self.rect.bottom - 26
-        w.text(surf, "CANADA", self.xy(55.5, -105), 22, (185, 160, 120), bold=True)
-        w.text(surf, "ALASKA", self.xy(64.5, -146.5), 18, (185, 160, 120), bold=True)
-        w.text(surf, "Pacific Ocean", self.xy(52.5, -141), 16, (120, 140, 140))
         # routes
         seen = set(g.visited)
         here = g.place
@@ -89,7 +114,7 @@ class MapView:
             color, width, dash = MODE_STYLE[leg.mode]
             known = leg.start in seen
             if not known:
-                color = tuple(int(c * 0.35 + 220 * 0.65) for c in color)
+                color = tuple(int(c * 0.45 + 220 * 0.55) for c in color)
             a, b = self.place_xy(leg.start), self.place_xy(leg.end)
             if dash:
                 _dashed(surf, color, a, b, width, dash)
@@ -105,17 +130,18 @@ class MapView:
             pygame.draw.circle(surf, w.INK if key in seen else w.MUTED, self.place_xy(key), r)
         order = ([here] if here else []) + sorted(options) + list(reversed(g.visited)) \
             + sorted(ALWAYS_LABEL)
+        if not self.whole:                  # close-ups have room to name everything
+            order += sorted(k for k in world.PLACES if self.in_view(k))
         taken: list[pygame.Rect] = [pygame.Rect(self.party_xy(g), (0, 0)).inflate(18, 18)]
         done = set()
         for key in order:
             if key in done:
                 continue
             done.add(key)
-            p = world.PLACES[key]
             x, y = self.place_xy(key)
-            f = w.font(14, bold=key == here)
-            img = f.render(p.name, True, w.ACCENT if key in options else w.INK)
-            for dx in (10, -img.get_width() - 10):
+            img = self.label(world.PLACES[key].name, key == here,
+                             w.ACCENT if key in options else w.INK)
+            for dx in (11, -img.get_width() - 11):
                 rect = img.get_rect(topleft=(x + dx, y - img.get_height() // 2))
                 if self.rect.contains(rect.inflate(8, 0)) and rect.collidelist(taken) < 0:
                     surf.blit(img, rect)
@@ -131,19 +157,49 @@ class MapView:
         pygame.draw.circle(surf, (255, 250, 235), (px, py), 9)
         pygame.draw.circle(surf, w.ACCENT, (px, py), 9, 3)
         pygame.draw.circle(surf, w.ACCENT, (px, py), 3)
-        self._legend(surf, text_y)
+        self._caption(surf, region.name)
+        self._legend(surf, self.rect.bottom - 30)
         surf.set_clip(clip)
+        pygame.draw.rect(surf, w.EDGE, self.rect, 2, border_radius=6)
+
+    def _drawn_background(self, surf: pygame.Surface) -> None:
+        w.panel(surf, self.rect, w.PAPER)
+        surf.set_clip(self.rect.inflate(-4, -4))
+        sea = [self.xy(*p) for p in COAST] + [self.xy(60.1, -150), self.xy(40, -150)]
+        pygame.draw.polygon(surf, (205, 214, 205), sea)
+        pygame.draw.lines(surf, (120, 140, 140), False, [self.xy(*p) for p in COAST], 2)
+        for line in BORDERS:
+            pts = [self.xy(*p) for p in line]
+            for a, b in zip(pts, pts[1:]):
+                _dashed(surf, (170, 140, 120), a, b, 1, 5)
+
+    def _caption(self, surf, text):
+        img = w.font(16, True).render(text, True, w.INK)
+        box = pygame.Rect(self.rect.x + 10, self.rect.y + 10, img.get_width() + 20,
+                          img.get_height() + 8)
+        _paper_box(surf, box)
+        surf.blit(img, (box.x + 10, box.y + 4))
 
     def _legend(self, surf, y):
+        items = (("railway", world.TRAIN), ("steamship", world.STEAMER),
+                 ("river", world.BOAT), ("trail", world.TRAIL))
+        imgs = [w.font(14).render(label, True, w.INK) for label, _ in items]
+        width = sum(46 + i.get_width() for i in imgs) + 8
+        _paper_box(surf, pygame.Rect(self.rect.x + 8, y - 4, width, imgs[0].get_height() + 8))
         x = self.rect.x + 14
-        for label, mode in (("railway", world.TRAIN), ("steamship", world.STEAMER),
-                            ("river", world.BOAT), ("trail", world.TRAIL)):
-            color, width, dash = MODE_STYLE[mode]
+        for (label, mode), img in zip(items, imgs):
+            color, wd, dash = MODE_STYLE[mode]
             a, b = (x, y + 9), (x + 30, y + 9)
-            _dashed(surf, color, a, b, width, dash) if dash else pygame.draw.line(surf, color, a, b, width)
-            img = w.font(14).render(label, True, w.INK)
+            _dashed(surf, color, a, b, wd, dash) if dash else pygame.draw.line(surf, color, a, b, wd)
             surf.blit(img, (x + 36, y))
             x += 46 + img.get_width()
+
+
+def _paper_box(surf, rect):
+    box = pygame.Surface(rect.size, pygame.SRCALPHA)
+    box.fill((246, 236, 212, 215))
+    surf.blit(box, rect)
+    pygame.draw.rect(surf, w.EDGE, rect, 1, border_radius=4)
 
 
 def _dashed(surf, color, a, b, width, dash):

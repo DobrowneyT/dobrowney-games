@@ -53,8 +53,9 @@ dobrowney/launchpad/app.py  the picker; runs each game as its own process
 dobrowney/launchpad/updates.py  offers new versions via kidgames' files in
                             /var/lib/kidgames (DOBROWNEY_UPDATE_DIR in tests)
 dobrowney/games/klondike/   world, people, events, engine, state, autoplay (rules) + ui/
-assets/GAME/                icon.png, sounds/*.ogg, music/*.ogg; assets/launchpad/icon.png
-tools/                      developer scripts (not run by the games), e.g. building sounds
+assets/GAME/                icon.png, sounds/*.ogg, music/*.ogg, maps/*.jpg; assets/launchpad/icon.png
+tools/                      developer scripts (not run by the games): building the sounds,
+                            music and old-map pictures from their public-domain sources
 tests/GAME/, tests/core/, tests/launchpad/, tests/test_registry.py
 kidgames.game               packages=, run=, games= for kidgames (kept in sync by a test)
 install.sh                  standalone install to /opt/dobrowney-games (non-kidgames)
@@ -104,6 +105,10 @@ coast, passes, river, winter, Dawson, ending; public-domain recordings, fading b
 Travellers can die (owner's choice, #15): a gentle graveside pop-up (`ui/grave.py`,
 drawn in code) with their name on a stone and the player's own words; graves are
 saved and marked on the map.
+The journey map (#10) shows a close-up of the region the party is in (`regions.py`:
+prairie, coast, yukon, north, overland, or the whole journey) over two 1897 maps
+(Stanford's, the Century Atlas) warped to the game's places by
+`tools/make_klondike_maps.py`.
 The party is 2 to 5 travellers (#16); starting money is $150 + $350 each
 (`world.start_money`), and the autoplayer (`autoplay.py 100 PARTY`) wins every route at every size. `autoplay.py` plays every route; a careful robot
 wins all of them with arrival dates close to history.
@@ -155,4 +160,4 @@ Ask these when the owner is around; don't guess.
 
 See the issues (milestone order): portraits
 and simple animation → hunting mini-game → fishing → rapids → train interactions →
-paper map from Library of Congress maps → cut-scenes → voices → next game.
+cut-scenes → voices → next game.

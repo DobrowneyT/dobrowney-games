@@ -15,7 +15,7 @@ numbers (prices, speeds, chances) are simplified for play.
 | File | Source | Licence |
 | --- | --- | --- |
 | `assets/klondike/icon.png`, `assets/launchpad/icon.png` | Drawn in code for these games | Same as the games |
-| Map | Drawn in code from place coordinates | Same as the game |
+| Map routes, places and the fallback map | Drawn in code from place coordinates | Same as the game |
 | Font | DejaVu Serif, installed by the system (`fonts-dejavu-core`) | Bitstream Vera / public domain |
 | `tests/core/data/tone.ogg` (test file, not in the games) | A 440 Hz tone made with ffmpeg's sine generator for these tests | Same as the games |
 
@@ -72,6 +72,17 @@ there says which part of each recording is used).
 | `dawson.ogg` | Dawson City | *Peacherine Rag*, Scott Joplin (1901) | [Scott Joplin - Peacherine Rag (1901)](https://commons.wikimedia.org/wiki/File:Scott_Joplin_-_Peacherine_Rag_(1901).ogg) | Gnissah (piano) | Public domain |
 | `ending.ogg` | the end of the game | *Goin' Home* (the Largo of the *New World Symphony*), Antonín Dvořák (1893) | [Goin' Home - Concert Band](https://commons.wikimedia.org/wiki/File:Goin%27_Home_-_Concert_Band_-_United_States_Air_Force_Band.mp3) | Concert Band of the United States Air Force | Public domain (US government work) |
 
+### Klondike Bound maps (`assets/klondike/maps/`)
+
+`whole.jpg`, `prairie.jpg`, `coast.jpg`, `yukon.jpg`, `north.jpg` and `overland.jpg` (the
+journey map's close-ups) are made from two maps of 1897 by `tools/make_klondike_maps.py`:
+warped so that their towns land on the game's places, laid together (Stanford's on top),
+and printed in the same sepia with paper grain and worn edges.
+
+| Map | Published | Scan | Licence |
+| --- | --- | --- | --- |
+| *Stanford's Map shewing the position of the Yukon Goldfields, North-West Territories, Dominion of Canada* | Edward Stanford, London, 1897 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Stanford%27s_Map,_shewing_the_position_of_the_Yukon_goldfields,_north_west_territories,_dominion_of_Canada,_1897_-_btv1b53029513k.jpg), from the Bibliothèque nationale de France (Gallica) | Public domain |
+| *The Century Atlas: Manitoba, British Columbia and the Northwest Territories* | The Century Co., New York (Matthews-Northrup Co.), 1897 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:The_century_atlas._Manitoba,_British_Columba_and_the_Northwest_Territories_(12797058734).jpg), from UBC Library Rare Books and Special Collections | Public domain (published 1897); UBC Library: no known copyright restrictions |
+
 Planned additions will be listed here with their source and licence before they are
-committed: 1897–98 maps from the Library of Congress (public domain), period
-photographs (public domain).
+committed: period photographs (public domain).

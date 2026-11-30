@@ -408,15 +408,24 @@ class JourneyScreen(Screen):
                                    d.ok, hint=d.why, size=size - 1, key=f"go:{d.leg.end}",
                                    detail=detail))
                 y += bh + 6
+        m = self.map.rect
+        bs.append(w.Button((m.right - 150, m.y + 10, 140, 34),
+                           "Close-up" if self.app.map_whole else "Whole map", self.toggle_map,
+                           size=16, key="map"))
         bs.append(w.Button((x, H - 60, half, 44), "Diary", lambda: self.app.set_screen(
             DiaryScreen(self.app)), size=20, key="diary"))
         bs.append(w.Button((x + pw // 2 + 4, H - 60, half, 44), "Menu",
                            self.app.menu, size=20, key="menu"))
         self.buttons = bs
 
+    def toggle_map(self):
+        self.app.map_whole = not self.app.map_whole
+        self.layout()
+
     def draw(self, surf):
         g = self.g
         background(surf)
+        self.map.whole = self.app.map_whole
         self.map.draw(surf, g)
         x, pw = self.X, self.PW
         p = self.plan()
