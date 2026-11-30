@@ -24,7 +24,7 @@ class Species:
     key: str
     name: str
     plural: str
-    meat_lb: int
+    meat: tuple[int, int]   # lb of meat: no two animals are the same size
     speed: float            # pixels a second at full size
     size: tuple[int, int]   # width, height at full size
     hits: int = 1           # bullets it takes
@@ -34,17 +34,17 @@ class Species:
 
 
 SPECIES = {s.key: s for s in [
-    Species("rabbit", "rabbit", "rabbits", 3, 230, (44, 34)),
-    Species("squirrel", "squirrel", "squirrels", 1, 190, (34, 28)),
-    Species("grouse", "grouse", "grouse", 2, 150, (38, 32)),
-    Species("fox", "fox", "foxes", 5, 210, (66, 38)),
-    Species("deer", "deer", "deer", 100, 150, (130, 112), big=True),
-    Species("caribou", "caribou", "caribou", 150, 130, (142, 120), big=True),
-    Species("moose", "moose", "moose", 400, 80, (184, 160), hits=2, big=True),
-    Species("bison", "bison", "bison", 600, 65, (196, 134), hits=3, big=True),
-    Species("bear", "bear", "bears", 250, 75, (150, 100), hits=2, big=True, dangerous=True,
+    Species("rabbit", "rabbit", "rabbits", (2, 4), 230, (44, 34)),
+    Species("squirrel", "squirrel", "squirrels", (1, 2), 190, (34, 28)),
+    Species("grouse", "grouse", "grouse", (1, 3), 150, (38, 32)),
+    Species("fox", "fox", "foxes", (3, 7), 210, (66, 38)),
+    Species("deer", "deer", "deer", (70, 130), 150, (130, 112), big=True),
+    Species("caribou", "caribou", "caribou", (110, 190), 130, (142, 120), big=True),
+    Species("moose", "moose", "moose", (300, 500), 80, (184, 160), hits=2, big=True),
+    Species("bison", "bison", "bison", (450, 750), 65, (196, 134), hits=3, big=True),
+    Species("bear", "bear", "bears", (180, 320), 75, (150, 100), hits=2, big=True, dangerous=True,
             sleeps_in_winter=True),
-    Species("cougar", "cougar", "cougars", 80, 160, (140, 70), big=True, dangerous=True),
+    Species("cougar", "cougar", "cougars", (60, 100), 160, (140, 70), big=True, dangerous=True),
 ]}
 
 # what lives where (and how often you see it)
@@ -214,7 +214,7 @@ class Hunt:
                 if a.hp <= 0:
                     a.down = 0.001
                     a.charge = 0
-                    shot.down, shot.lb = True, a.species.meat_lb
+                    shot.down, shot.lb = True, self.rng.randint(*a.species.meat)
                     self.shot_lb += shot.lb
                     self.bag[a.species.key] = self.bag.get(a.species.key, 0) + 1
                 break

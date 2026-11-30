@@ -93,7 +93,7 @@ def test_a_whole_game_by_clicking(app, route):
             continue
         keys = {b.key: b for b in app.screen.buttons}
         if g.leg:
-            if g.supplies["food"] < 40 and "hunt" in keys:
+            if g.supplies["food"] < 7 * 3.2 * len(g.living) and "hunt" in keys:
                 click(app, "hunt")
             elif any(p.health < 40 for p in g.living) and "rest" in keys:
                 click(app, "rest")
@@ -102,7 +102,10 @@ def test_a_whole_game_by_clicking(app, route):
             continue
         nxt = plan[plan.index(g.place) + 1]
         go = keys.get(f"go:{nxt}")
-        if g.place in ("dyea", "skagway") and "packers" in keys and keys["packers"].enabled:
+        week = 7 * 3.2 * len(g.living)
+        if g.supplies["food"] < week and "hunt" in keys and not (go and go.enabled):
+            click(app, "hunt")                       # (then "Let the others hunt and fish")
+        elif g.place in ("dyea", "skagway") and "packers" in keys and keys["packers"].enabled:
             click(app, "packers")
         elif go and go.enabled:
             click(app, f"go:{nxt}")
@@ -394,7 +397,7 @@ def test_a_hunting_trip_by_clicking(app):
     x, y, w, h = deer.box()
     app.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1,
                                   pos=(int(x + w / 2 - scene.view_x), int(y + h / 2))))
-    assert scene.hunt.shot_lb == 100 and "shot" in app.audio.played
+    assert 70 <= scene.hunt.shot_lb <= 130 and "shot" in app.audio.played
     app.frame([])
     app.draw()
     click(app, "hunt:stop")                              # back to camp early
@@ -403,7 +406,7 @@ def test_a_hunting_trip_by_clicking(app):
     click(app, "hunt:done")
     assert isinstance(app.screen, screens.JourneyScreen)
     assert g.supplies["ammo"] == bullets - 1 and g.day > day
-    assert g.supplies["food"] >= food + 100 - 20         # the deer, less a day's eating
+    assert g.supplies["food"] >= food + 70 - 20          # the deer, less a day's eating
     assert "deer" in g.diary[-1].text
 
 

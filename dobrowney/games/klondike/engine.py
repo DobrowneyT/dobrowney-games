@@ -5,6 +5,7 @@ also sets `game.pending`; the screen must then call `choose()` before anything e
 """
 from __future__ import annotations
 
+import hashlib
 import math
 import random
 from dataclasses import dataclass, field
@@ -18,7 +19,11 @@ from .state import FOOD_PER_DAY, Game, Grave
 
 PACE_FACTOR = {"slow": 0.7, "steady": 1.0, "grueling": 1.3}
 PILOT_PRICE = 25
-PORTAGE_DAYS = 2
+PORTAGE_DAYS = (2, 3)
+# how far a day really goes, compared with a usual day (weather, the trail, the current)
+DAY_RANGE = {"paid": (0.85, 1.1), "boat": (0.75, 1.25), "foot": (0.75, 1.25)}
+HEALTH_WOBBLE = 2            # each traveller's health moves up to this much either way
+PRICE_WOBBLE = 0.10          # store prices vary this much from place to place, day to day
 TELEGRAPH_PRICE = 5
 SUMMIT_FOOD_PRICE = 0.30     # a trader at the summit sells food, dearly
 KITTEN_PRICE = 5
@@ -49,11 +54,21 @@ def here(g: Game) -> world.Place:
     return world.PLACES[g.place]
 
 
+def price_wobble(g: Game) -> float:
+    """Prices are a little different each day at each store (the same all day long).
+    Winnipeg's outfitters keep their list prices; Dawson has its own big swings."""
+    if g.place in ("winnipeg", "dawson"):
+        return 1.0
+    h = hashlib.sha1(f"{g.place}{g.day.isoformat()}".encode()).digest()[0] / 255
+    return round(1 - PRICE_WOBBLE + 2 * PRICE_WOBBLE * h, 3)
+
+
 def prices(g: Game) -> dict[str, float]:
     p = here(g)
     if not p.price_factor:
         return {}
-    return {k: world.shop_price(it, p) for k, it in world.ITEMS.items()}
+    k = price_wobble(g)
+    return {key: round(world.shop_price(it, p) * k, 2) for key, it in world.ITEMS.items()}
 
 
 def cart_cost(g: Game, cart: dict[str, int]) -> float:
@@ -139,9 +154,22 @@ def speed_km(g: Game, leg: world.Leg) -> float:
     return walk / (1 + 0.5 * (trips(g) - 1))
 
 
+def activity_of(mode: str) -> str:
+    return "paid" if mode in world.PAID_MODES else (
+        "boat" if mode in (world.BOAT, world.UPRIVER) else "foot")
+
+
 def estimate_days(g: Game, leg: world.Leg) -> int:
     return max(1, math.ceil((leg.km - (g.km_done if g.leg == (leg.start, leg.end) else 0))
                             / max(speed_km(g, leg), 0.1)))
+
+
+def estimate_range(g: Game, leg: world.Leg) -> tuple[int, int]:
+    """The fewest and the most days it may take: good days go further than bad ones."""
+    left = leg.km - (g.km_done if g.leg == (leg.start, leg.end) else 0)
+    lo, hi = DAY_RANGE[activity_of(mode_now(g, leg) or leg.mode)]
+    v = max(speed_km(g, leg), 0.1)
+    return max(1, math.ceil(left / (v * hi))), max(1, math.ceil(left / (v * lo)))
 
 
 @dataclass
@@ -151,13 +179,16 @@ class Departure:
     why: str = ""
     fare: float = 0.0
     days: int = 0
+    days_lo: int = 0
+    days_hi: int = 0
 
 
 def departures(g: Game) -> list[Departure]:
     out = []
     for leg in world.legs_from(g.place or ""):
         why = departure_problem(g, leg)
-        out.append(Departure(leg, not why, why, fare(g, leg), estimate_days(g, leg)))
+        out.append(Departure(leg, not why, why, fare(g, leg), estimate_days(g, leg),
+                             *estimate_range(g, leg)))
     return out
 
 
@@ -216,9 +247,11 @@ def travel_day(g: Game, rng: random.Random) -> list[Message]:
     if mode is None:
         g.pending = "frozen"
         return [_frozen_message()]
-    km = speed_km(g, leg)
-    activity = "paid" if mode in world.PAID_MODES else (
-        "boat" if mode in (world.BOAT, world.UPRIVER) else "foot")
+    activity = activity_of(mode)
+    luck = rng.uniform(*DAY_RANGE[activity])        # weather, the trail, the current
+    km = speed_km(g, leg) * luck
+    if (luck < 0.85 or luck > 1.18) and rng.random() < 0.35:
+        g.write(weather_note(g, mode, luck > 1, rng))
     msgs = []
     ev = events.roll(g, rng, activity, leg)
     if ev:
@@ -238,6 +271,33 @@ def travel_day(g: Game, rng: random.Random) -> list[Message]:
         g.pending = "frozen"
         msgs.append(_frozen_message())
     return msgs
+
+
+WEATHER = {   # (mode, good day?, winter?) -> what the diary says now and then
+    ("foot", True, False): ["A fine, dry day. We made good time.",
+                            "Cool and clear: a good day for walking."],
+    ("foot", False, False): ["Rain all day, and the trail turned to mud.",
+                             "Mosquitoes and deep moss made it slow going.",
+                             "We lost the trail twice and had to go back."],
+    ("foot", True, True): ["Hard, crisp snow and no wind. We went far today."],
+    ("foot", False, True): ["A blizzard today: we could hardly see the trail.",
+                            "Deep new snow. We took turns breaking the trail."],
+    ("boat", True, False): ["The current was strong and the wind was behind us. A good day "
+                            "on the water!"],
+    ("boat", False, False): ["A headwind on the water: we rowed hard all day and got nowhere "
+                             "much.", "Rain and fog on the water. We went carefully."],
+    ("train", False, False): ["The train waited for hours for a freight on the line."],
+    ("steamer", False, False): ["Rough seas today. Half the passengers were seasick."],
+    ("riverboat", False, False): ["We ran onto a sandbar and waited to float off."],
+}
+
+
+def weather_note(g: Game, mode: str, good: bool, rng: random.Random) -> str:
+    kind = mode if mode in world.PAID_MODES else activity_of(mode)
+    winter = world.is_winter(g.day) and kind == "foot"
+    lines = WEATHER.get((kind, good, winter)) or WEATHER.get((kind, good, False)) or \
+        WEATHER[("foot", good, False)]
+    return rng.choice(lines)
 
 
 def _frozen_message() -> Message:
@@ -286,6 +346,7 @@ def pass_day(g: Game, rng: random.Random, activity: str, leg: world.Leg | None =
             d -= 2
         if g.days_since_fresh > SCURVY_AFTER:
             d -= 2
+        d += rng.randint(-HEALTH_WOBBLE, HEALTH_WOBBLE)     # good days and bad days
         if p.sick:
             d -= 2
             chance = 0.25 if activity in ("rest", "camp") else 0.12
@@ -397,7 +458,8 @@ def arrive(g: Game, rng: random.Random) -> list[Message]:
     if p.rapids:
         g.pending = "rapids"
         choices = [("pilot", f"Hire a pilot (${PILOT_PRICE})")] if p.key == "miles_canyon" else []
-        choices += [("portage", f"Carry everything around ({PORTAGE_DAYS} days)"),
+        choices += [("portage", f"Carry everything around ({PORTAGE_DAYS[0]} to "
+                                f"{PORTAGE_DAYS[1]} days)"),
                     ("run", "Run the rapids ourselves")]
         msgs.append(Message(f"{p.name}!", "How will you get past the rapids?", choices))
     if p.key == "dawson":
@@ -434,7 +496,8 @@ def actions(g: Game) -> list[Action]:
     if people_at(p.key):
         acts.append(Action("talk", "Talk to people"))
     if world.can_build_boat(p.key) and not g.boat:
-        acts.append(Action("build", f"Build a boat ({world.BOAT_BUILD_DAYS} days)",
+        acts.append(Action("build", f"Build a boat ({world.BOAT_BUILD_DAYS[0]} to "
+                                    f"{world.BOAT_BUILD_DAYS[1]} days)",
                            g.supplies["tools"] > 0, "You need tools."))
     if p.sells_boats and not g.boat:
         acts.append(Action("buy_boat", f"Buy a boat (${world.BOAT_PRICE:.0f})",
@@ -479,14 +542,15 @@ def do(g: Game, key: str, rng: random.Random) -> list[Message]:
         return hunt(g, rng)
     if key == "build":
         msgs = []
-        for _ in range(world.BOAT_BUILD_DAYS):
+        days = rng.randint(*world.BOAT_BUILD_DAYS)
+        for _ in range(days):
             msgs += pass_day(g, rng, "rest")
             if g.over:
                 return msgs
         g.boat = True
         g.write("We cut trees, sawed them into planks and built our own boat. It "
                 "leaks a little, but it floats!")
-        return msgs + [Message("A boat!", "After ten days of sawing and hammering, "
+        return msgs + [Message("A boat!", f"After {days} days of sawing and hammering, "
                                "your boat is ready.")]
     if key == "buy_boat":
         g.money = round(g.money - world.BOAT_PRICE, 2)
@@ -765,7 +829,7 @@ def _rapids(g: Game, choice: str, rng: random.Random) -> list[Message]:
                         "is soaked, but safe.")]
     if choice in ("portage", "pilot"):
         msgs = []
-        for _ in range(PORTAGE_DAYS):
+        for _ in range(rng.randint(*PORTAGE_DAYS)):
             msgs += pass_day(g, rng, "foot")
         g.write(f"We carried our boat and everything in it around {name}.")
         return msgs + [Message("Safe!", "It took a lot of work, but you and your "
@@ -831,7 +895,8 @@ def finish(g: Game, plan: str, rng: random.Random) -> list[Message]:
         g.gold = round(base * max(strength, 0.2), 2)
         text = f"You dug all summer and found {words} Your gold is worth ${g.gold:,.0f}."
     elif plan == "wages":
-        earned = WAGE_PER_DAY * DAWSON_SEASON_DAYS * len(workers)
+        wage = WAGE_PER_DAY * rng.uniform(0.8, 1.2)          # some claims paid better
+        earned = round(wage * DAWSON_SEASON_DAYS * len(workers))
         g.money += earned
         text = (f"Shovelling dirt on other people's claims all summer earned ${earned:,.0f}. "
                 "Hard work, but steady pay!")

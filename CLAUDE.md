@@ -126,6 +126,9 @@ Portraits (#4): old photographs (and one painting) in the map's sepia, for the 3
 the cat man and 18 party faces (3 per gender and age group, chosen with < > on the names
 screen); `portraits.py`, `ui/pictures.py`, built by `tools/make_klondike_portraits.py` from
 `tools/klondike_portraits.json`. The owner may later give them a more game-like look.
+Variety (#39): each day's distance (±25% on foot and by boat), health (±2), meat per
+animal, boat building (8-12 days), portages, store prices (±10%, not Winnipeg) and Dawson
+wages vary; departures show "4 to 6 days"; all from the seeded rng.
 The party is 2 to 5 travellers (#16); starting money is $150 + $350 each
 (`world.start_money`), and the autoplayer (`autoplay.py 100 PARTY`) wins every route at every size. `autoplay.py` plays every route; a careful robot
 wins all of them with arrival dates close to history.
@@ -172,4 +175,4 @@ Ask these when the owner is around; don't guess.
 See the issues (milestone order): simple animation → rapids → train interactions →
 cut-scenes → next game.
 Also ready, not yet placed in that order by the owner: #31 (create travellers),
-#35 (stake a claim), #38 (start in July 1897), #39 (more variety in daily results).
+#35 (stake a claim), #38 (start in July 1897).

@@ -103,7 +103,7 @@ def test_boat_legs_need_a_boat_and_open_water():
     with pytest.raises(Refused):
         engine.depart(g, "miles_canyon")
     engine.do(g, "build", rng())
-    assert g.boat and g.day == date(1898, 6, 11)
+    assert g.boat and date(1898, 6, 9) <= g.day <= date(1898, 6, 13)      # 8 to 12 days
     g.day = date(1898, 10, 20)
     assert "ice" in engine.departures(g)[0].why
     assert "camp" in [a.key for a in engine.actions(g)]
@@ -302,7 +302,8 @@ def dawson(plan, seed=1, **supplies):
 def test_wages():
     g, _ = dawson("wages")
     assert g.over == "won"
-    assert g.money == world.START_MONEY + 8 * 100 * 3 - 2 * 100 * 3
+    earned = g.money - world.START_MONEY + 2 * 100 * 3          # after a summer's living costs
+    assert 8 * 0.8 * 100 * 3 - 1 <= earned <= 8 * 1.2 * 100 * 3 + 1   # $6.40 to $9.60 a day each
 
 
 def test_selling_food_in_the_hungry_winter():
@@ -459,3 +460,87 @@ def test_fresh_fish_for_supper():
     engine.fished(g, random.Random(1), fishing.Result(30, 25, 5, {"grayling": 3, "salmon": 1}))
     assert g.supplies["food"] == 100 - round(3.2 * 3) + 25 and g.days_since_fresh == 0
     assert "3 grayling and a salmon" in g.diary[-1].text and "let 5 lb go" in g.diary[-1].text
+
+
+# ---- variety (#39) --------------------------------------------------------------------------
+def walking(seed, day=date(1897, 8, 10)):
+    g = at(game(food=2000), "dyea", day)
+    g.supplies["ammo"] = 0
+    engine.depart(g, "chilkoot")
+    leg = g.current_leg()
+    engine.travel_day(g, rng(seed))
+    return g, engine.speed_km(g, leg)
+
+
+def test_a_days_walk_goes_further_or_less(monkeypatch):
+    NoEvents(monkeypatch)
+    done = []
+    for seed in range(30):
+        g, usual = walking(seed)
+        assert usual * 0.75 - 1e-6 <= g.km_done <= usual * 1.25 + 1e-6
+        done.append(round(g.km_done, 2))
+    assert len(set(done)) > 20                       # hardly two days alike
+
+
+def test_the_estimate_is_a_range_that_holds(monkeypatch):
+    NoEvents(monkeypatch)
+    g = at(game(food=2000), "athabasca_landing", date(1898, 6, 1))
+    g.boat = True
+    d = next(d for d in engine.departures(g) if d.leg.end == "fort_smith")
+    assert d.days_lo <= d.days <= d.days_hi and d.days_lo < d.days_hi
+    engine.depart(g, "fort_smith")
+    days = 0
+    while g.leg:
+        engine.travel_day(g, rng(days))
+        days += 1
+    assert d.days_lo <= days <= d.days_hi
+
+
+def test_the_same_seed_gives_the_same_journey():
+    from dobrowney.games.klondike import autoplay
+    a, b = autoplay.play("chilkoot", 7), autoplay.play("chilkoot", 7)
+    assert a == b
+    assert autoplay.play("chilkoot", 8).diary != a.diary
+
+
+def test_prices_vary_a_little_but_not_in_winnipeg():
+    base = world.shop_price(world.ITEMS["clothing"], world.PLACES["calgary"])
+    seen = set()
+    for day in range(1, 31):
+        g = at(game(), "calgary", date(1897, 9, day))
+        p = engine.prices(g)["clothing"]
+        assert base * 0.9 - 0.01 <= p <= base * 1.1 + 0.01
+        assert engine.prices(g)["clothing"] == p                 # the same all day
+        seen.add(p)
+    assert len(seen) > 3
+    g = game()
+    assert engine.price_wobble(g) == 1.0 and engine.prices(g)["food"] == world.ITEMS["food"].price
+
+
+def test_health_has_good_days_and_bad_days():
+    changes = set()
+    for seed in range(20):
+        g = game(food=500)
+        for p in g.party:
+            p.health = 60
+        engine.pass_day(g, rng(seed), "rest")
+        changes |= {p.health - 60 for p in g.party}
+    assert len(changes) >= 4 and all(abs(c) <= 10 for c in changes)
+
+
+def test_boats_take_8_to_12_days():
+    days = set()
+    for seed in range(25):
+        g = at(game(tools=1, food=500), "bennett", date(1898, 6, 1))
+        engine.do(g, "build", rng(seed))
+        days.add((g.day - date(1898, 6, 1)).days)
+    assert days <= set(range(8, 13)) and len(days) >= 3
+
+
+def test_the_diary_notes_the_weather_now_and_then(monkeypatch):
+    NoEvents(monkeypatch)
+    notes = set()
+    for seed in range(40):
+        g, _ = walking(seed)
+        notes |= {e.text for e in g.diary} & {t for lines in engine.WEATHER.values() for t in lines}
+    assert notes

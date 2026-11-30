@@ -50,7 +50,7 @@ def test_a_hit_brings_meat_and_uses_a_bullet():
     h = hunt(bullets=5)
     deer = place(h, "deer")
     shot = h.shoot(*middle(deer))
-    assert shot.down and shot.lb == 100 and h.shot_lb == 100 and h.bullets == 4
+    assert shot.down and 70 <= shot.lb <= 130 and h.shot_lb == shot.lb and h.bullets == 4
     assert h.bag == {"deer": 1}
     run(h, 2)
     assert deer not in h.animals                     # it fades away
@@ -60,7 +60,7 @@ def test_big_animals_take_more_than_one_bullet():
     h = hunt(bullets=5)
     moose = place(h, "moose", x=900)
     assert not h.shoot(*middle(moose)).down and h.shot_lb == 0
-    assert h.shoot(*middle(moose)).down and h.shot_lb == 400
+    assert h.shoot(*middle(moose)).down and 300 <= h.shot_lb <= 500
 
 
 def test_a_miss_startles_the_animals_nearby():
@@ -84,9 +84,9 @@ def test_you_can_only_carry_so_much():
     h = hunt(bullets=10, carry_lb=200)
     for x in (300, 700, 1100):
         h.shoot(*middle(place(h, "deer", x=x)))
-    assert h.shot_lb == 300 and h.too_much
+    assert 210 <= h.shot_lb <= 390 and h.too_much
     r = h.result()
-    assert r.carried_lb == 200 and r.wasted_lb == 100 and r.bullets_used == 3
+    assert r.carried_lb == 200 and r.wasted_lb == h.shot_lb - 200 and r.bullets_used == 3
     assert r.words() == "3 deer"
 
 
@@ -142,3 +142,12 @@ def test_a_whole_minute_runs_without_trouble(habitat):
     run(h, 61, view_x=1200)
     assert h.over in ("time", "fright")
     assert len([a for a in h.animals if not a.down]) <= hunting.MAX_ANIMALS
+
+
+def test_no_two_animals_give_the_same_meat():
+    h = hunt(bullets=40)
+    got = set()
+    for i in range(12):
+        shot = h.shoot(*middle(place(h, "deer", x=200 + i * 60)))
+        got.add(shot.lb)
+    assert len(got) > 3 and all(70 <= lb <= 130 for lb in got)

@@ -416,7 +416,8 @@ class JourneyScreen(Screen):
                 how = world.MODE_WORDS[engine.mode_now(g, d.leg) or d.leg.mode]
                 if engine.mode_now(g, d.leg) != d.leg.mode and engine.mode_now(g, d.leg):
                     how = "on foot over the ice"
-                detail = f"about {d.days} day{'s' * (d.days > 1)}"
+                detail = (f"{d.days_lo} to {d.days_hi} days" if d.days_hi > d.days_lo
+                          else f"about {d.days_lo} day{'s' * (d.days_lo > 1)}")
                 if d.fare:
                     detail += f", ${d.fare:,.0f}"
                 bh = max(h + 4, 46)

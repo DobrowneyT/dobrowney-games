@@ -86,7 +86,7 @@ PERSON_CARRIES = 100     # lb each healthy person carries on the trail
 HORSE_CARRIES = 250
 FOOD_FOR_THE_MOUNTIES = 1150    # lb of food per person, checked at the summits
 BOAT_PRICE = 150.0              # where boats are sold
-BOAT_BUILD_DAYS = 10
+BOAT_BUILD_DAYS = (8, 12)        # a range: some boats go quicker than others
 PACKER_PRICE_PER_LB = 0.12      # hire packers to carry the outfit over a pass
 
 START_MONEY = 1200.0
