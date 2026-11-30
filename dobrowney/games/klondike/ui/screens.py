@@ -276,6 +276,9 @@ class JourneyScreen(Screen):
     def __init__(self, app):
         super().__init__(app)
         self.map = MapView(pygame.Rect(16, 16, 768, H - 32))
+        from .travelscene import TravelScene
+        self.scene = TravelScene(self.map.rect)
+        self.ticks = pygame.time.get_ticks()
         self.auto = False
         self.next_tick = 0
         self.sound_until = 0     # the travel loop keeps going a moment after one day
@@ -313,6 +316,17 @@ class JourneyScreen(Screen):
                 self.travel()
         moving = (self.auto or now < self.sound_until) and not self.app.popups
         self.app.audio.loop(sounds.ambience(self.g) if moving else None)
+        dt, self.ticks = min(0.1, (now - self.ticks) / 1000), now
+        if self.showing_scene():
+            self.scene.update(self.g, dt, moving)        # it moves when the party moves
+
+    def showing_scene(self) -> bool:
+        from .travelscene import scene_kind
+        return scene_kind(self.g) is not None and not self.app.prefer_map
+
+    def toggle_scene(self):
+        self.app.prefer_map = not self.app.prefer_map
+        self.layout()
 
     def cycle(self, attr, options):
         cur = getattr(self.g, attr)
@@ -427,9 +441,16 @@ class JourneyScreen(Screen):
                                    detail=detail))
                 y += bh + 6
         m = self.map.rect
-        bs.append(w.Button((m.right - 150, m.y + 10, 140, 34),
-                           "Close-up" if self.app.map_whole else "Whole map", self.toggle_map,
-                           size=16, key="map"))
+        from .travelscene import scene_kind
+        if scene_kind(g):                                # the journey's picture, or the map
+            bs.append(w.Button((m.right - 300 if self.app.prefer_map else m.right - 160,
+                                m.y + 10, 150, 34),
+                               "Show the scene" if self.app.prefer_map else "Show the map",
+                               self.toggle_scene, size=16, key="scene"))
+        if not self.showing_scene():
+            bs.append(w.Button((m.right - 150, m.y + 10, 140, 34),
+                               "Close-up" if self.app.map_whole else "Whole map", self.toggle_map,
+                               size=16, key="map"))
         bs.append(w.Button((x, H - 60, half, 44), "Diary", lambda: self.app.set_screen(
             DiaryScreen(self.app)), size=20, key="diary"))
         bs.append(w.Button((x + pw // 2 + 4, H - 60, half, 44), "Menu",
@@ -443,8 +464,11 @@ class JourneyScreen(Screen):
     def draw(self, surf):
         g = self.g
         background(surf)
-        self.map.whole = self.app.map_whole
-        self.map.draw(surf, g)
+        if self.showing_scene():
+            self.scene.draw(surf, g)
+        else:
+            self.map.whole = self.app.map_whole
+            self.map.draw(surf, g)
         x, pw = self.X, self.PW
         p = self.plan()
         w.text(surf, f"{g.day:%A, %B} {g.day.day}, {g.day.year}", (x, p["date"]), 22, bold=True)

@@ -250,6 +250,10 @@ def travel_day(g: Game, rng: random.Random) -> list[Message]:
     activity = activity_of(mode)
     luck = rng.uniform(*DAY_RANGE[activity])        # weather, the trail, the current
     km = speed_km(g, leg) * luck
+    if world.is_winter(g.day):
+        g.weather = "snow" if luck < 0.95 else "clear"
+    else:
+        g.weather = "rain" if luck < 0.85 else "clear"
     if (luck < 0.85 or luck > 1.18) and rng.random() < 0.35:
         g.write(weather_note(g, mode, luck > 1, rng))
     msgs = []

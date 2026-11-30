@@ -376,6 +376,35 @@ def test_the_map_shows_a_close_up_or_the_whole_journey(app):
     assert app.screen.map.region.key == "prairie"
 
 
+def test_the_train_scene_with_the_map_one_click_away(app):
+    start(app)
+    click(app, "food+10")
+    click(app, "buy")
+    click(app, "go:calgary")
+    click(app, "keep")
+    s = app.screen
+    assert s.showing_scene()
+    keys = [b.key for b in s.buttons]
+    assert "scene" in keys and "map" not in keys          # no "Whole map" on the scene
+    app.frame([])
+    app.frame([])
+    assert s.scene.kind == "train"
+    click(app, "scene")                                   # "Show the map"
+    assert app.prefer_map and not s.showing_scene()
+    assert {"scene", "map"} <= {b.key for b in s.buttons}
+    assert next(b for b in s.buttons if b.key == "scene").label == "Show the scene"
+    click(app, "scene")
+    assert s.showing_scene()
+    for _ in range(40):                                   # to Calgary: the map again
+        if app.game.place == "calgary":
+            break
+        if app.popups:
+            click(app, "popup:0")
+        app.frame([])
+    assert app.game.place == "calgary" and not app.screen.showing_scene()
+    assert "map" in {b.key for b in app.screen.buttons}
+
+
 # ---- hunting yourself ---------------------------------------------------------------------
 def test_a_hunting_trip_by_clicking(app):
     from dobrowney.core.hunting import Animal, SPECIES

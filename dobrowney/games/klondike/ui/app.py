@@ -66,6 +66,7 @@ class App:
         self.game: state.Game | None = None
         self.popups: list[Popup] = []
         self.map_whole = False          # the journey map: whole journey or a close-up
+        self.prefer_map = False         # while travelling: the map instead of the scene
         self._voiced = None             # the pop-up whose words are being spoken
         self.running = True
         self.screen: screens.Screen = screens.TitleScreen(self)

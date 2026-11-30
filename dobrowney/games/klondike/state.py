@@ -66,6 +66,7 @@ class Game:
     flags: list[str] = field(default_factory=list)        # easter eggs etc.
     gold: float = 0.0                                     # dollars' worth
     pending: str | None = None     # a decision the player must make first
+    weather: str = ""              # today's: "clear", "rain", "snow" (for the travel scene)
     over: str | None = None        # None, "won", "lost", "home"
     ending: str = ""               # the last words of the game
 

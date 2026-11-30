@@ -51,7 +51,8 @@ dobrowney/core/             shared: widgets.py (colours, fonts, Button, TextFiel
                             size, full screen; opened from the launch pad and Esc menus),
                             hunting.py + hunt_scene.py, fishing.py + fish_scene.py (the
                             hunting and fishing mini-games: rules, and scenes drawn in code;
-                            any trail game can use them)
+                            any trail game can use them), scenery.py (layers that
+                            scroll for ever, rain/snow, day and night)
 dobrowney/launchpad/app.py  the picker; runs each game as its own process (music, "New!"
                             badges, remembers the last game: launchpad/state.json)
 dobrowney/launchpad/updates.py  offers new versions via kidgames' files in
@@ -129,6 +130,11 @@ screen); `portraits.py`, `ui/pictures.py`, built by `tools/make_klondike_portrai
 Variety (#39): each day's distance (±25% on foot and by boat), health (±2), meat per
 animal, boat building (8-12 days), portages, store prices (±10%, not Winnipeg) and Dawson
 wages vary; departures show "4 to 6 days"; all from the seeded rng.
+Travel scenes (#5): while travelling, a moving picture takes the map's place
+(`ui/travelscene.py`, drawn in code): the train, the steamer, the sternwheeler, rowing,
+walking with packs, horses and the dog, climbing the pass, and a cabin with smoke while
+iced in; parallax, day and night, the day's rain or snow (`Game.weather`). It moves while
+the travel sounds play. "Show the map" swaps back (remembered as `app.prefer_map`).
 The party is 2 to 5 travellers (#16); starting money is $150 + $350 each
 (`world.start_money`), and the autoplayer (`autoplay.py 100 PARTY`) wins every route at every size. `autoplay.py` plays every route; a careful robot
 wins all of them with arrival dates close to history.
@@ -172,7 +178,7 @@ Ask these when the owner is around; don't guess.
 
 ## Next tasks, in order
 
-See the issues (milestone order): simple animation → rapids → train interactions →
+See the issues (milestone order): rapids → train interactions →
 cut-scenes → next game.
 Also ready, not yet placed in that order by the owner: #31 (create travellers),
 #35 (stake a claim), #38 (start in July 1897).
