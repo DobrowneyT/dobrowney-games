@@ -8,7 +8,7 @@ import pygame
 
 from .. import engine, sounds, state
 from ..engine import Message
-from . import screens
+from . import pictures, screens
 from .grave import GravePopup
 from dobrowney.core import audio
 from dobrowney.core import settings_screen
@@ -19,13 +19,15 @@ W, H = screens.W, screens.H
 
 class Popup:
     def __init__(self, title: str, body: str, buttons: list[tuple[str, callable]],
-                 voice: str = ""):
+                 voice: str = "", portrait: str = ""):
         self.title, self.body = title, body
         self.voice = voice          # a clip of the quoted words, played while it's shown
+        self.portrait = portrait    # the speaker's picture, beside the words
+        self.text_w = 430 if portrait else 560
         self.buttons: list[w.Button] = []
         f = w.font(20)
-        lines = w.wrap(body, f, 560)
-        h = 120 + len(lines) * (f.get_linesize()) + 56 * len(buttons)
+        lines = w.wrap(body, f, self.text_w)
+        h = 120 + max(len(lines) * f.get_linesize(), 150 if portrait else 0) + 56 * len(buttons)
         self.rect = pygame.Rect(W // 2 - 320, max(20, H // 2 - h // 2), 640, h)
         y = self.rect.bottom - 56 * len(buttons) - 8
         for i, (label, fn) in enumerate(buttons):
@@ -39,7 +41,11 @@ class Popup:
         w.panel(surf, self.rect, (250, 242, 220))
         w.text(surf, self.title, (self.rect.centerx, self.rect.y + 22), 28, w.ACCENT,
                bold=True, center=True)
-        w.text(surf, self.body, (self.rect.x + 40, self.rect.y + 76), 20, width=560, line_gap=6)
+        x = self.rect.x + 40
+        if self.portrait:
+            pictures.framed(surf, self.portrait, pygame.Rect(x, self.rect.y + 76, 112, 140))
+            x += 130
+        w.text(surf, self.body, (x, self.rect.y + 76), 20, width=self.text_w, line_gap=6)
 
 
 class App:
@@ -93,10 +99,10 @@ class App:
             elif m.choices:
                 self.push(Popup(m.title, m.text, [
                     (label, lambda k=key: self.choose(k)) for key, label in m.choices],
-                    voice=m.voice), pop)
+                    voice=m.voice, portrait=m.portrait), pop)
             else:
-                self.push(Popup(m.title, m.text, [("OK", self.close_popup)], voice=m.voice),
-                          pop)
+                self.push(Popup(m.title, m.text, [("OK", self.close_popup)], voice=m.voice,
+                                portrait=m.portrait), pop)
 
     def choose(self, key: str) -> None:
         self.popups.pop(0)

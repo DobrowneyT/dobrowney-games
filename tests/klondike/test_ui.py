@@ -466,3 +466,34 @@ def test_voices_volume_in_settings(app):
     before = app.audio.voice_volume
     click(app, "voices-")
     assert app.audio.voice_volume < before
+
+
+# ---- portraits ---------------------------------------------------------------------------
+def test_choose_your_travellers_pictures(app):
+    from dobrowney.games.klondike import portraits
+    click(app, "new")
+    s = app.screen
+    before = list(s.pics)
+    click(app, "pic>:1")
+    click(app, "pic<:0")
+    assert s.pics[1] == portraits.step(before[1], 1) and s.pics[0] == portraits.step(before[0], -1)
+    for f, name in zip(s.fields, ["Ada", "Ben", "Cora"]):
+        f.value = name
+    click(app, "start")
+    assert [p.portrait for p in app.game.party] == s.pics
+
+
+def test_people_and_the_mounties_have_faces(app):
+    from dobrowney.games.klondike import portraits, voices
+    from dobrowney.games.klondike.engine import Message
+    from dobrowney.games.klondike.ui import pictures
+    start(app)
+    click(app, "leave")
+    click(app, "talk")
+    click(app, "talk:clerk")
+    assert pictures.portrait(portraits.person("clerk"), (128, 160)) is not None
+    click(app, "done")
+    app.show([Message("The Mounties", "...", voice=voices.line("mounties_ok"),
+                      portrait=portraits.SPEAKERS["mountie"])])
+    app.draw()
+    assert app.popups[0].portrait == "people/mountie_wp"

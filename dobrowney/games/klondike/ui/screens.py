@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING
 
 import pygame
 
-from .. import engine, sounds, voices, world
+from .. import engine, portraits, sounds, voices, world
+from . import pictures
 from ..people import people_at
 from ..state import FOOD_PER_DAY, PACES, RATIONS, diary_text, new_game
 from dobrowney.core import widgets as w
@@ -97,6 +98,7 @@ class NamesScreen(Screen):
     def __init__(self, app):
         super().__init__(app)
         self.fields: list[w.TextField] = []
+        self.pics: list[str] = []           # each traveller's picture (portraits.PARTY)
         for _ in range(world.PARTY_SIZE):
             self.add()
         self.fields[0].focus = True
@@ -109,12 +111,14 @@ class NamesScreen(Screen):
             for f in self.fields:
                 f.focus = False
             self.fields.append(w.TextField(self.field_rect(len(self.fields))))
+            self.pics.append(portraits.default_party(len(self.fields))[-1])
             self.fields[-1].focus = True
             self.layout()
 
     def remove(self):
         if len(self.fields) > world.MIN_PARTY:
             self.fields.pop()
+            self.pics.pop()
             if not any(f.focus for f in self.fields):
                 self.fields[-1].focus = True
             self.layout()
@@ -131,9 +135,18 @@ class NamesScreen(Screen):
                      lambda: self.app.set_screen(TitleScreen(self.app)), key="back"),
             w.Button((W // 2 + 10, y + 76, 170, 50), "Start!", self.start, size=22, key="start"),
         ]
+        for i in range(n):                  # change each traveller's picture
+            fy = self.field_rect(i).y
+            self.buttons.append(w.Button((300, fy + 7, 30, 32), "<", lambda i=i: self.repic(i, -1),
+                                         size=17, key=f"pic<:{i}"))
+            self.buttons.append(w.Button((380, fy + 7, 30, 32), ">", lambda i=i: self.repic(i, 1),
+                                         size=17, key=f"pic>:{i}"))
+
+    def repic(self, i, by):
+        self.pics[i] = portraits.step(self.pics[i], by)
 
     def start(self):
-        self.app.game = new_game([f.value for f in self.fields])
+        self.app.game = new_game([f.value for f in self.fields], self.pics)
         self.app.save()
         self.app.set_screen(ShopScreen(self.app))
         self.app.popup("Winnipeg, August 1897",
@@ -166,6 +179,7 @@ class NamesScreen(Screen):
                "(everyone brings their savings).", (W // 2, 160), 17, w.GOOD, center=True)
         for i, f in enumerate(self.fields):
             w.text(surf, f"{i + 1}.", (f.rect.x - 34, f.rect.y + 8), 22)
+            pictures.framed(surf, self.pics[i], pygame.Rect(334, f.rect.y - 3, 42, 52))
             f.draw(surf)
 
 
@@ -500,11 +514,15 @@ class TalkScreen(Screen):
         if self.current:
             from ..people import PEOPLE
             p = PEOPLE[self.current]
-            w.text(surf, p.name, (r.x + 24, r.y + 20), 28, w.ACCENT, bold=True)
+            pictures.framed(surf, portraits.person(p.key), pygame.Rect(r.x + 24, r.y + 24, 128, 160))
+            tx = r.x + 172
+            y = r.y + 30 + w.text(surf, p.name, (tx, r.y + 30), 28, w.ACCENT, bold=True,
+                                  width=r.right - tx - 20)
             w.text(surf, p.who + (" (a real person from history)" if p.real else ""),
-                   (r.x + 24, r.y + 62), 18, w.MUTED, width=r.w - 48)
-            y = r.y + 110 + w.text(surf, f"\u201c{p.says}\u201d", (r.x + 24, r.y + 110), 22,
-                                   width=r.w - 48, line_gap=8)
+                   (tx, y + 6), 18, w.MUTED, width=r.right - tx - 20)
+            top = r.y + 204
+            y = top + w.text(surf, f"\u201c{p.says}\u201d", (r.x + 24, top), 22,
+                             width=r.w - 48, line_gap=8)
             if p.note:
                 w.text(surf, p.note, (r.x + 24, y + 14), 17, w.MUTED, width=r.w - 48)
         else:
@@ -659,6 +677,13 @@ class EndScreen(Screen):
                             width=r.w - 120)
         if g.flag("kitten"):
             w.text(surf, "And you still have your kitten.", (r.x + 60, y + 8), 18, w.MUTED)
+        for i, person in enumerate(g.party):            # the party's faces
+            box = pygame.Rect(r.right - 150 + (i % 2) * 68, r.y + 24 + (i // 2) * 86, 60, 75)
+            pictures.framed(surf, person.portrait, box)
+            if not person.alive:                         # remembered, softly
+                veil = pygame.Surface(box.size, pygame.SRCALPHA)
+                veil.fill((246, 236, 212, 150))
+                surf.blit(veil, box)
 
 
 def export_path(g) -> Path:

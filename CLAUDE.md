@@ -119,6 +119,10 @@ People speak (#12): each person's own words (`people.py` `says`, shown and spoke
 the Talk screen) and the quoted lines in pop-ups (`voices.LINES`), made with Piper
 (public-domain/CC0 voices only, `voices.ALLOWED`) by `tools/make_klondike_voices.py`;
 a test fails until changed words have new clips.
+Portraits (#4): old photographs (and one painting) in the map's sepia, for the 32 people,
+the cat man and 18 party faces (3 per gender and age group, chosen with < > on the names
+screen); `portraits.py`, `ui/pictures.py`, built by `tools/make_klondike_portraits.py` from
+`tools/klondike_portraits.json`. The owner may later give them a more game-like look.
 The party is 2 to 5 travellers (#16); starting money is $150 + $350 each
 (`world.start_money`), and the autoplayer (`autoplay.py 100 PARTY`) wins every route at every size. `autoplay.py` plays every route; a careful robot
 wins all of them with arrival dates close to history.
@@ -158,8 +162,7 @@ Ask these when the owner is around; don't guess.
 
 ## Next tasks, in order
 
-See the issues (milestone order): portraits
-and simple animation → fishing → rapids → train interactions →
+See the issues (milestone order): simple animation → fishing → rapids → train interactions →
 cut-scenes → next game.
 Also ready, not yet placed in that order by the owner: #31 (create travellers),
 #35 (stake a claim), #38 (start in July 1897), #39 (more variety in daily results).
