@@ -110,6 +110,10 @@ class App:
 
     def choose(self, key: str) -> None:
         self.popups.pop(0)
+        if key == "steer" and self.game.pending == "rapids":     # the mini-game
+            from .rapids import RapidsScreen
+            self.set_screen(RapidsScreen(self))
+            return
         before = sounds.before(self.game)
         try:
             msgs = engine.choose(self.game, key, self.rng)
@@ -173,8 +177,7 @@ class App:
     def resume_pending(self) -> None:
         """Re-ask a decision that was waiting when the game was saved."""
         g = self.game
-        choices = {"rapids": [("pilot", "Hire a pilot"), ("portage", "Carry everything around"),
-                              ("run", "Run the rapids ourselves")],
+        choices = {"rapids": [("pilot", "Hire a pilot")] + engine.rapids_choices(),
                    "mounties": [("back", "Go back down and buy more food"),
                                 ("home", "Give up and go home")],
                    "frozen": [("camp", "Build a cabin")],

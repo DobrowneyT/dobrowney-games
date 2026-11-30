@@ -53,7 +53,8 @@ dobrowney/core/             shared: widgets.py (colours, fonts, Button, TextFiel
                             hunting and fishing mini-games: rules, and scenes drawn in code;
                             any trail game can use them), scenery.py (layers that
                             scroll for ever, rain/snow, day and night), panning.py +
-                            pan_scene.py (panning for gold: swirl the pan with the mouse)
+                            pan_scene.py (panning for gold: swirl the pan with the mouse),
+                            rapids.py + rapids_scene.py (steering a boat down rapids)
 dobrowney/launchpad/app.py  the picker; runs each game as its own process (music, "New!"
                             badges, remembers the last game: launchpad/state.json)
 dobrowney/launchpad/updates.py  offers new versions via kidgames' files in
@@ -132,6 +133,11 @@ screen); `portraits.py`, `ui/pictures.py`, built by `tools/make_klondike_portrai
 Variety (#39): each day's distance (±25% on foot and by boat), health (±2), meat per
 animal, boat building (8-12 days), portages, store prices (±10%, not Winnipeg) and Dawson
 wages vary; departures show "4 to 6 days"; all from the seeded rng.
+Rapids (#8): "Run the rapids: steer the boat yourself" at Miles Canyon (canyon walls, a
+whirlpool, then White Horse's waves) and Five Finger Rapids (four rock islands: only the
+right-hand channel is safe): `core/rapids.py` rules, `ui/rapids.py`; knocks lose food
+(`engine.rapids_outcome`), 4 wreck the boat (a riverman: 5, and steers better). Pilot,
+portage and the quick run stay.
 Travellers (#31): the names screen gives each traveller a profession (`professions.py`:
 ten, each a party-wide perk that doesn't stack: carpenter, doctor, hunter, packer, cook,
 riverman, prospector, shopkeeper, banker, reporter), age, gender (the picture follows),
@@ -201,6 +207,5 @@ Ask these when the owner is around; don't guess.
 
 ## Next tasks, in order
 
-See the issues (milestone order): rapids → train interactions →
-next game.
+See the issues (milestone order): train interactions → next game.
 Also ready, not yet placed in that order by the owner: #38 (start in July 1897).

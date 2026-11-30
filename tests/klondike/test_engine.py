@@ -239,6 +239,31 @@ def test_running_the_rapids_can_go_any_way():
     assert titles == {"Whoosh!", "Crash!", "Wrecked!"}
 
 
+def test_steering_the_rapids_yourself():
+    from dobrowney.core.rapids import Result
+    for hits, wrecked, title, food in ((0, False, "Whoosh!", 1000), (2, False, "Crash!", 800),
+                                       (4, True, "Wrecked!", 500)):
+        g = at(game(food=1000), "miles_canyon", date(1898, 6, 20))
+        g.boat, g.pending = True, "rapids"
+        msgs = engine.ran_rapids(g, random.Random(1), Result(hits, wrecked))
+        assert msgs[-1].title == title and g.supplies["food"] <= food and not g.pending
+        if not wrecked:
+            assert g.supplies["food"] == food
+    with pytest.raises(engine.Refused):
+        engine.ran_rapids(g, random.Random(1), Result(0, False))     # not waiting any more
+
+
+def test_the_rapids_setup_fits_the_place_and_the_party():
+    g = at(game(), "miles_canyon")
+    s = engine.rapids_setup(g, random.Random(1))
+    assert s.kind == "canyon" and "White Horse" in s.name and s.hits_allowed == 4
+    g = at(game(), "five_finger")
+    assert engine.rapids_setup(g, random.Random(1)).kind == "fingers"
+    g.party[0].profession = "riverman"
+    s = engine.rapids_setup(g, random.Random(1))
+    assert s.hits_allowed == 5 and s.steer > 1
+
+
 def test_talking_collects_a_story_once():
     g = at(game(), "dawson")
     story = engine.talk(g, "jim")

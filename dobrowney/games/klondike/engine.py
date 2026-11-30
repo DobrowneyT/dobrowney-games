@@ -11,7 +11,7 @@ import random
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from dobrowney.core import fishing, hunting
+from dobrowney.core import fishing, hunting, rapids
 
 from . import events, goldfields, portraits, professions, voices, world
 from .people import PEOPLE, people_at
@@ -488,9 +488,7 @@ def arrive(g: Game, rng: random.Random) -> list[Message]:
     if p.rapids:
         g.pending = "rapids"
         choices = [("pilot", f"Hire a pilot (${PILOT_PRICE})")] if p.key == "miles_canyon" else []
-        choices += [("portage", f"Carry everything around ({PORTAGE_DAYS[0]} to "
-                                f"{PORTAGE_DAYS[1]} days)"),
-                    ("run", "Run the rapids ourselves")]
+        choices += rapids_choices()
         msgs.append(Message(f"{p.name}!", "How will you get past the rapids?", choices))
     if p.key == "dawson":
         g.pending = "dawson"
@@ -937,12 +935,49 @@ def _rapids(g: Game, choice: str, rng: random.Random) -> list[Message]:
     if professions.has(g, "riverman"):
         r = r * 0.4                                   # a riverman reads the water
     if r < 0.65:
+        return rapids_outcome(g, rng, 0, False)
+    if r < 0.9:
+        return rapids_outcome(g, rng, 2, False)
+    return rapids_outcome(g, rng, 0, True)
+
+
+def rapids_choices() -> list[tuple[str, str]]:
+    return [("portage", f"Carry everything around ({PORTAGE_DAYS[0]} to {PORTAGE_DAYS[1]} days)"),
+            ("steer", "Run the rapids: steer the boat yourself"),
+            ("run", "Run the rapids and hope for the best (quick)")]
+
+
+def rapids_setup(g: Game, rng: random.Random) -> rapids.Setup:
+    """The rapids here, for the mini-game (core/rapids.py)."""
+    p = here(g)
+    riverman = professions.has(g, "riverman")
+    return rapids.Setup(f"{p.name}" + (" and White Horse Rapids" if p.key == "miles_canyon" else ""),
+                        "canyon" if p.key == "miles_canyon" else "fingers",
+                        seed=rng.randrange(1_000_000),
+                        hits_allowed=5 if riverman else 4, steer=1.35 if riverman else 1.0)
+
+
+def ran_rapids(g: Game, rng: random.Random, result: rapids.Result) -> list[Message]:
+    """The steering mini-game is over."""
+    if g.pending != "rapids":
+        raise Refused("Not now.")
+    g.pending = None
+    return rapids_outcome(g, rng, result.hits, result.wrecked)
+
+
+FOOD_LOST_PER_KNOCK = 0.1
+
+
+def rapids_outcome(g: Game, rng: random.Random, knocks: int, wrecked: bool) -> list[Message]:
+    name = here(g).name
+    if not wrecked and not knocks:
         g.write(f"We ran {name} ourselves, and made it!")
         return [Message("Whoosh!", "The boat flies through the rapids. You made it!")]
-    if r < 0.9:
-        lost = g.supplies["food"] // 5
+    if not wrecked:
+        lost = int(g.supplies["food"] * min(0.4, FOOD_LOST_PER_KNOCK * knocks))
         g.supplies["food"] -= lost
-        text = f"Our boat hit a rock in {name}. We got through, but lost {lost:,} lb of food."
+        text = (f"Our boat hit the rocks in {name} {'once' if knocks == 1 else f'{knocks} times'}. "
+                f"We got through, but lost {lost:,} lb of food.")
         g.write(text)
         return [Message("Crash!", text)]
     lost = g.supplies["food"] // 2

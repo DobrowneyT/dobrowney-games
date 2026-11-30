@@ -182,6 +182,31 @@ def test_a_waiting_decision_is_asked_again_after_loading(app, tmp_path):
     assert not app.game.pending
 
 
+def test_steer_through_the_rapids_yourself(app):
+    from dobrowney.games.klondike.ui.rapids import RapidsScreen
+    start(app)
+    g = app.game
+    g.place, g.pending, g.boat, g.visited = "five_finger", "rapids", True, ["winnipeg", "five_finger"]
+    g.supplies["food"] = 1000
+    app.set_screen(screens.JourneyScreen(app))
+    app.show([engine.Message("Five Finger Rapids!", "How?",
+                             [("pilot", "x")] + engine.rapids_choices())])
+    key = next(b.key for b in app.popups[0].buttons if "steer" in b.label)
+    click(app, key)
+    assert isinstance(app.screen, RapidsScreen) and g.pending == "rapids"
+    app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, unicode=""))
+    assert app.popups and app.popups[0].title == "Menu"       # Esc: save and quit is there
+    app.close_popup()
+    run = app.screen.scene.run
+    run.travelled = run.setup.length - 1
+    app.screen.scene.step(0.1)
+    app.screen.layout()
+    app.draw()
+    click(app, "rapids:done")
+    assert isinstance(app.screen, screens.JourneyScreen) and not g.pending
+    assert app.popups[0].title in ("Whoosh!", "Crash!", "Wrecked!")
+
+
 def test_finished_games_are_not_continued(app, tmp_path):
     g = autoplay.play("white_pass", 0)
     state.save(g, tmp_path / "save.json")
