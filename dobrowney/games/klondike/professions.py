@@ -36,7 +36,7 @@ PROFESSIONS: dict[str, Profession] = {p.key: p for p in [
     Profession("banker", "Banker", "brings much more money, but carries less and tires "
                "faster on foot", 400),
     Profession("reporter", "Newspaper reporter", "stories collected are worth more points, "
-               "and writes about every new place"),
+               "writes about every new place, and has a sharp eye for swindlers"),
 ]}
 AGE_MONEY = {"young": -50, "grown-up": 0, "older": 100}
 AGE_NAMES = {"young": "Young", "grown-up": "Grown-up", "older": "Older"}
@@ -98,6 +98,11 @@ class Companion:
 
 
 COMPANIONS: dict[str, Companion] = {c.key: c for c in [
+    Companion("clara", "regina", "Clara Holt", "woman", "grown-up", "reporter", "Toronto",
+              "party/woman-grown-up-3",
+              "I'm writing about the gold rush for a Toronto newspaper. Share your food with "
+              "me on the way north, and I'll keep my eyes open for you. Nothing gets past a "
+              "reporter!", "food", 100),
     Companion("mabel", "vancouver", "Mabel Quinn", "woman", "grown-up", "cook", "Victoria",
               "party/woman-grown-up-2",
               "I cooked in a logging camp for six years. Pay my steamer fare north, and I'll "

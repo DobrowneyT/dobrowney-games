@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pygame
 
-from .. import cutscenes, engine, goldfields, sounds, state
+from .. import cutscenes, engine, goldfields, sounds, state, train
 from ..engine import Message
 from . import pictures, screens
 from .cutscene import CutsceneScreen
@@ -177,6 +177,10 @@ class App:
     def resume_pending(self) -> None:
         """Re-ask a decision that was waiting when the game was saved."""
         g = self.game
+        ev = train.again(g)
+        if ev:
+            self.show([Message(ev.title, ev.text, ev.choices, portrait=ev.portrait)])
+            return
         choices = {"rapids": [("pilot", "Hire a pilot")] + engine.rapids_choices(),
                    "mounties": [("back", "Go back down and buy more food"),
                                 ("home", "Give up and go home")],

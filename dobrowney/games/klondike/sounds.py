@@ -27,7 +27,8 @@ LOOP_FOR_MODE = {world.TRAIN: "train", world.STEAMER: "steamer",
 # music (assets/klondike/music/NAME.ogg): one tune per part of the journey
 MUSIC = ["title", "prairie", "coast", "passes", "river", "winter", "dawson", "ending"]
 REGION = {
-    "winnipeg": "prairie", "calgary": "prairie", "edmonton": "prairie",
+    "winnipeg": "prairie", "brandon": "prairie", "regina": "prairie",
+    "medicine_hat": "prairie", "calgary": "prairie", "edmonton": "prairie",
     "athabasca_landing": "prairie", "peace_river": "prairie",
     "ashcroft": "coast", "vancouver": "coast", "skagway": "coast", "dyea": "coast",
     "wrangell": "coast", "quesnel": "coast", "hazelton": "coast",

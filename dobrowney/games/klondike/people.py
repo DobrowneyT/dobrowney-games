@@ -26,6 +26,24 @@ PEOPLE: dict[str, Person] = {p.key: p for p in [
            "more food than you think,' he says. 'The Mounties won't let anyone into "
            "the Yukon without a year's worth. They don't want people starving up "
            "there.'"),
+    # on the train west and at its stops (#9)
+    Person("conductor", "brandon", "Mr. Angus McLeod", "the train's conductor",
+           "Mr. McLeod has worked on the Canadian Pacific Railway since it was finished in "
+           "1885. Before the railway, crossing the prairies took weeks by ox cart; now it "
+           "takes days. He warned us to watch out for swindlers on the train."),
+    Person("homesteader", "brandon", "Mrs. Anna Hrynchuk", "a newcomer from Galicia",
+           "Anna's family crossed the ocean from Galicia, in Austria-Hungary, for a "
+           "homestead: 160 acres of land, almost free, for anyone who will farm it. "
+           "'I don't need gold,' she says. 'Good soil is my gold.'"),
+    Person("guide_seller", "regina", "Mr. Silas Crump", "who sells guidebooks on the platform",
+           "Mr. Crump sells 'The Complete Guide to the Klondike' for a dollar. In 1897 many "
+           "guidebooks were written by people who had never been north. Some of their "
+           "advice was good, and some was nonsense."),
+    Person("lunch", "medicine_hat", "Mrs. Edith Barrow", "who runs the station's lunch counter",
+           "Mrs. Barrow sells sandwiches and coffee while the train takes on water. She told "
+           "us that railway men drilling for water here found gas instead, and that the "
+           "town's name may come from Saamis, a Blackfoot word for a medicine man's "
+           "headdress."),
     Person("rancher", "calgary", "Nellie Dunn", "a rancher's daughter",
            "Nellie rides out to watch every train. Her brother left for the "
            "Klondike in the spring and hasn't written since. She asks us to look "
@@ -149,6 +167,14 @@ def people_at(place: str) -> list[Person]:
 # In their own words: shown and spoken on the Talk screen (the story above is the diary's).
 for _key, (_says, _note) in {
     'clerk': ("I've sold flour to a hundred gold-seekers this week! Buy more food than you think you need. The Mounties won't let anyone into the Yukon without a year's worth. They don't want people starving up there.",
+        ''),
+    'conductor': ("This railway was finished only twelve years ago, in 1885. Before that, crossing the prairies took weeks by ox cart. Now it takes days! And a word of warning. Watch out for swindlers on this train. They love gold-seekers with full pockets.",
+        ''),
+    'homesteader': ("We came all the way across the ocean from Galicia, for a hundred and sixty acres of land. The government gives it to anyone who will farm it! I don't need your gold. Good soil is my gold.",
+        'Many families from Galicia, now part of Ukraine and Poland, came to farm the prairies in the 1890s.'),
+    'guide_seller': ("Get your Complete Guide to the Klondike! Maps, advice, everything you need to know, only one dollar! Written by an expert. Well, by a man who knows an expert.",
+        'Some of his advice is good, and some is nonsense.'),
+    'lunch': ("Sandwiches! Hot coffee! The train stops for twenty minutes. Did you know, the railway men drilled for water here, and found gas instead? And people say the town's name comes from Saamis, the Blackfoot word for a medicine man's headdress.",
         ''),
     'rancher': ("I ride out to watch every train. My brother Ned left for the Klondike in the spring, and he hasn't written since. He's tall, and he wears a red scarf. If you see him, please tell him to write to his sister!",
         ''),

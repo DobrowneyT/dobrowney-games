@@ -13,7 +13,7 @@ from datetime import timedelta
 
 from dobrowney.core import fishing, hunting, rapids
 
-from . import events, goldfields, portraits, professions, voices, world
+from . import events, goldfields, portraits, professions, train, voices, world
 from .people import PEOPLE, people_at
 from .state import FOOD_PER_DAY, Game, Grave, Person
 
@@ -280,6 +280,12 @@ def travel_day(g: Game, rng: random.Random) -> list[Message]:
             g.pending = ev.key
         if ev.lose_day or ev.choices:   # stop to deal with it; no arriving today
             km = 0
+    tev = train.on_board(g, rng, leg)                # the conductor, the window, a con man
+    if tev:
+        msgs.append(Message(tev.title, tev.text, tev.choices, voice=tev.voice,
+                            portrait=tev.portrait))
+        if tev.choices:
+            g.pending = tev.key
     msgs += pass_day(g, rng, activity, leg)
     if g.over:
         return msgs
@@ -536,6 +542,10 @@ def actions(g: Game) -> list[Action]:
         cost = packer_cost(g)
         acts.append(Action("packers", f"Hire packers (${cost:,.0f})",
                            g.money >= cost, "Not enough money."))
+    if p.key == train.GUIDE_PLACE and not g.flag("guide"):
+        why = train.can_buy_guide(g)
+        acts.append(Action("guide", f"Buy a guidebook (${train.GUIDE_PRICE})",
+                           not why, why))
     if p.key == "skagway" and not g.flag("telegraph"):
         acts.append(Action("telegraph", f"Send a telegram (${TELEGRAPH_PRICE})",
                            g.money >= TELEGRAPH_PRICE, "Not enough money."))
@@ -596,6 +606,8 @@ def do(g: Game, key: str, rng: random.Random) -> list[Message]:
         g.write(f"We hired packers to carry our outfit to Lake Bennett for ${cost:,.2f}.")
         return [Message("Packers hired", "The packers will carry your outfit over the "
                         "pass. You only have to carry yourselves!")]
+    if key == "guide":
+        return _evs(train.buy_guide(g, rng))
     if key == "telegraph":
         g.money -= TELEGRAPH_PRICE
         g.flags.append("telegraph")
@@ -697,7 +709,8 @@ BASIN = {   # which waters each place is on
                      "stewart_river", "dawson", "teslin", "pelly_banks"], "yukon"),
     **dict.fromkeys(["athabasca_landing", "fort_smith", "fort_simpson", "fort_mcpherson",
                      "wind_river", "peace_river", "fort_st_john", "fort_nelson"], "mackenzie"),
-    **dict.fromkeys(["winnipeg", "calgary", "edmonton"], "prairie"),
+    **dict.fromkeys(["winnipeg", "brandon", "regina", "medicine_hat", "calgary", "edmonton"],
+                    "prairie"),
     **dict.fromkeys(["white_pass", "chilkoot"], ""),                    # no water up there
 }
 LAKES = {"bennett", "teslin"}
@@ -886,9 +899,15 @@ def choose(g: Game, choice: str, rng: random.Random) -> list[Message]:
         return finish(g, choice, rng)
     if kind == "claim_offer":
         return mine_messages(g, goldfields.answer_offer(g, choice, rng))
+    if kind in train.CHOICES:
+        return _evs(train.CHOICES[kind](g, choice, rng))
     if kind in events.CHOICES:
         return [Message(*events.CHOICES[kind](g, choice, rng))]
     raise Refused("Unknown choice.")
+
+
+def _evs(evs: list) -> list[Message]:
+    return [Message(e.title, e.text, e.choices, voice=e.voice, portrait=e.portrait) for e in evs]
 
 
 def _mounties(g: Game, choice: str) -> list[Message]:

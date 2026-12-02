@@ -164,6 +164,14 @@ in a frame with the narrator's words spoken (Piper, `voices.LINES["scene_<key>"]
 printed. `cutscenes.py` says when each is due (once per game, `Game.scenes`) and what
 shows when; `ui/cutscene.py` plays it before that move's pop-ups (`app.after_turn`);
 pictures are saved at display size by `tools/make_klondike_scenes.py`, so nothing scales.
+The train west (#9): stops at Brandon, Regina and Medicine Hat on the way to Calgary
+(places on the map, a day apart; an old save on the old Winnipeg-Calgary leg is moved onto
+the right new leg in `state.py`). `train.py`: on board once per leg (`on_board`), the
+conductor's ticket check, sights from the window, and a con man on the last stretch (saying
+no is safe; buying: a reporter or older traveller may spot it, the conductor may stop him
+if the party talked to him at Brandon, else he takes $40 and maybe a kit); at Regina a $1
+guidebook quiz (good advice or nonsense, `Game.guide`). People at each stop speak; Clara
+Holt, a reporter, waits at Regina as a companion.
 The party is 2 to 5 travellers (#16); starting money is $150 + $350 each
 (`world.start_money`), and the autoplayer (`autoplay.py 100 PARTY`) wins every route at every size. `autoplay.py` plays every route; a careful robot
 wins all of them with arrival dates close to history.
@@ -198,7 +206,7 @@ Ask these when the owner is around; don't guess.
 
 ## Next tasks, in order
 
-See the issues (milestone order): train interactions (#9) → next game.
+See the issues (milestone order): next game.
 Also ready (answers in each issue body), not yet placed in that order by the owner:
 #38 (start in July 1897), #36 wages and #37 business in Dawson (#13 closes with them),
 #40 downloads (Windows, macOS, .deb; built on a version tag), #43 portraits (make two

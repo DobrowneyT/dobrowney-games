@@ -30,7 +30,7 @@ Real rules the game uses:
 
 ```mermaid
 flowchart TD
-    W["Winnipeg, Aug 1897<br/>Outfitter: buy food, gear, tools, animals<br/>Diary begins"] --> T["CPR train west"]
+    W["Winnipeg, Aug 1897<br/>Outfitter: buy food, gear, tools, animals<br/>Diary begins"] --> T["CPR train west<br/>stops: Brandon, Regina, Medicine Hat"]
     T --> C{"Where do you get off?"}
 
     C -->|Calgary| E["Edmonton"]
@@ -100,6 +100,27 @@ Places (towns, posts, lakes) are stops with a shop, people to talk to and choice
 - **Diary**: automatic entries ("June 3, 1898. Reached Lake Bennett. Built our boat.") plus anything the player types. Saved with the game and can be printed or exported as a text file at the end.
 - **Stories**: at each stop you can talk to people. Each person tells a short story about who they are and why they came north. Stories are collected in the diary's back pages, and finding them all adds to the score.
 - Real people the stories can feature (respectfully, from history): Sam Steele (NWMP), Martha Black (climbed the Chilkoot in 1898), Jack London (went north in 1897), Skookum Jim, Kate Carmack and Dawson Charlie (part of the discovery of Klondike gold), Tlingit packers, Hän people of the Dawson area, Soapy Smith (from a safe distance).
+
+## The train west
+
+Every route starts on the Canadian Pacific Railway. The train stops at Brandon, Regina and
+Medicine Hat before Calgary (`train.py`; each stop is a place on the map, a day apart).
+At each stop the party can talk to people, buy a few things and look around:
+
+- **Brandon**: the conductor (the railway's story, and a warning about swindlers) and a
+  homesteading family from Galicia.
+- **Regina**: a man selling "The Complete Guide to the Klondike" for $1: a three-question
+  quiz, good advice or nonsense? A reporter heading north can join the party.
+- **Medicine Hat**: the station's lunch counter (gas found while drilling for water; the
+  town's name).
+
+On board, once each: the conductor checks tickets (Winnipeg to Brandon), sights from the
+window (wheat, antelope, bison bones, a sod house, a far-off prairie fire, and the day's
+weather), and on the last stretch a con man selling a fake gold claim. Saying no is
+always safe. If the party buys, a sharp-eyed traveller may spot the trick (a reporter
+most likely, then an older traveller), or the conductor (if the party talked to him) or
+another passenger may stop him; otherwise he takes the $40 and maybe a medicine kit or
+warm clothes. The lesson: if a deal sounds too good to be true, it probably is.
 
 ## Easter eggs (all from real gold-rush tales)
 

@@ -61,12 +61,19 @@ def test_new_game_store_and_train(app):
     g = app.game
     assert g.supplies["food"] == 3500 and g.supplies["tools"] == 1
     assert isinstance(app.screen, screens.JourneyScreen)
-    click(app, "go:calgary")
-    click(app, "keep")
-    for _ in range(10):
-        app.frame([])
-    assert g.place == "calgary" and app.popups
-    click(app, "popup:0")
+    titles = []
+    for stop in ("brandon", "regina", "medicine_hat", "calgary"):      # the train's stops
+        click(app, f"go:{stop}")
+        click(app, "keep")
+        for _ in range(10):
+            app.frame([])
+        assert g.place == stop and app.popups
+        while app.popups:
+            titles.append(app.popups[0].title)
+            labels = [b.label for b in app.popups[0].buttons]
+            click(app, f"popup:{labels.index('No, thank you') if 'No, thank you' in labels else 0}")
+    assert {"Tickets, please!", "From the window", "A bargain?", "Good thinking!",
+            "Brandon", "Regina", "Medicine Hat", "Calgary"} <= set(titles)
     assert {"go:ashcroft", "go:edmonton"} <= {b.key for b in app.screen.buttons}
 
 
@@ -156,17 +163,17 @@ def test_talking_and_the_diary(app):
 def test_menu_saves_and_continue_resumes(app, tmp_path):
     start(app)
     click(app, "leave")
-    click(app, "go:calgary")
+    click(app, "go:brandon")
     app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
     assert app.popups[0].title == "Menu"
     click(app, "popup:2")                     # save and go to the start screen
     assert isinstance(app.screen, screens.TitleScreen)
     click(app, "continue")
-    assert app.game.leg == ("winnipeg", "calgary")
+    assert app.game.leg == ("winnipeg", "brandon")
     app.menu()
     click(app, "popup:3")                     # save and quit
     assert not app.running
-    assert state.load(tmp_path / "save.json").leg == ("winnipeg", "calgary")
+    assert state.load(tmp_path / "save.json").leg == ("winnipeg", "brandon")
 
 
 def test_a_waiting_decision_is_asked_again_after_loading(app, tmp_path):
@@ -227,6 +234,13 @@ def test_a_lost_game_shows_the_end(app):
     assert [gr.name for gr in app.game.graves] == ["Ada", "Ben", "Cora"]
 
 
+def on_to_the_mountains(app):
+    """At Calgary, the Rockies' cut-scene already seen."""
+    g = app.game
+    g.place, g.visited, g.scenes = "calgary", g.visited + ["calgary"], ["winnipeg", "rockies"]
+    app.screen.layout()
+
+
 # ---- sounds (the dummy audio driver plays them to nowhere; audio.played lists them) ----
 def test_the_train_goes_toot_toot(app):
     start(app)
@@ -234,18 +248,19 @@ def test_the_train_goes_toot_toot(app):
     click(app, "food+10")
     click(app, "buy")
     assert app.audio.played[-1] == "coins"
-    click(app, "go:calgary")
+    on_to_the_mountains(app)                       # a two-day train ride, no stops
+    click(app, "go:ashcroft")
     assert app.audio.played[-1] == "train_leave"
     click(app, "keep")
     app.frame([])
     assert app.audio.looping == "train" and not app.popups     # chugging along
     for _ in range(40):
-        if app.game.place == "calgary":
+        if app.game.place == "ashcroft":
             break
         if app.popups:
             click(app, "popup:0")
         app.frame([])
-    assert app.game.place == "calgary"
+    assert app.game.place == "ashcroft"
     assert "train_arrive" in app.audio.played
     app.frame([])
     assert app.audio.looping is None                    # the station is quiet
@@ -394,7 +409,7 @@ def test_choose_2_to_5_travellers(app):
     click(app, "leave")
     app.draw()                                       # five travellers fit on the screen
     keys = [b.key for b in app.screen.buttons]
-    assert "go:calgary" in keys and "diary" in keys
+    assert "go:brandon" in keys and "diary" in keys
 
 
 def test_the_map_shows_a_close_up_or_the_whole_journey(app):
@@ -417,14 +432,14 @@ def test_the_train_scene_with_the_map_one_click_away(app):
     start(app)
     click(app, "food+10")
     click(app, "buy")
-    click(app, "go:calgary")
+    on_to_the_mountains(app)                       # a two-day train ride, no stops
+    click(app, "go:ashcroft")
     click(app, "keep")
     s = app.screen
     assert s.showing_scene()
     keys = [b.key for b in s.buttons]
     assert "scene" in keys and "map" not in keys          # no "Whole map" on the scene
-    app.frame([])
-    app.frame([])
+    app.frame([])                                         # one day of two
     assert s.scene.kind == "train"
     click(app, "scene")                                   # "Show the map"
     assert app.prefer_map and not s.showing_scene()
@@ -432,13 +447,13 @@ def test_the_train_scene_with_the_map_one_click_away(app):
     assert next(b for b in s.buttons if b.key == "scene").label == "Show the scene"
     click(app, "scene")
     assert s.showing_scene()
-    for _ in range(40):                                   # to Calgary: the map again
-        if app.game.place == "calgary":
+    for _ in range(40):                                   # to Ashcroft: the map again
+        if app.game.place == "ashcroft":
             break
         if app.popups:
             click(app, "popup:0")
         app.frame([])
-    assert app.game.place == "calgary" and not app.screen.showing_scene()
+    assert app.game.place == "ashcroft" and not app.screen.showing_scene()
     assert "map" in {b.key for b in app.screen.buttons}
 
 
@@ -449,7 +464,7 @@ def test_a_cut_scene_plays_through_then_the_news(app):
     click(app, "food+10")
     click(app, "buy")
     app.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1,
-                                  pos=app.screen.button("go:calgary").rect.center))
+                                  pos=app.screen.button("go:brandon").rect.center))
     s = app.screen
     assert isinstance(s, CutsceneScreen) and s.scene.key == "winnipeg"
     assert app.game.scenes == ["winnipeg"]               # saved: it won't play again
@@ -472,7 +487,7 @@ def test_a_cut_scene_plays_through_then_the_news(app):
     assert voices.line("scene_winnipeg") in app.audio.spoken
     assert s.t >= cutscenes.SCENES["winnipeg"].secs
     assert isinstance(app.screen, screens.JourneyScreen)
-    assert app.game.leg == ("winnipeg", "calgary")
+    assert app.game.leg == ("winnipeg", "brandon")
     click(app, "keep")                                   # on with the journey
     app.frame([])
     assert not isinstance(app.screen, CutsceneScreen)
@@ -822,3 +837,70 @@ def test_trips_survive_every_kind_of_event(app, trip):
     for _ in range(30):
         app.frame(events)
     assert app.running
+
+
+# ---- the train's stops (#9) ----------------------------------------------------------------
+def ride_to(app, stop):
+    click(app, f"go:{stop}")
+    click(app, "keep")
+    for _ in range(10):
+        app.frame([])
+    assert app.game.place == stop
+    while app.popups:
+        labels = [b.label for b in app.popups[0].buttons]
+        click(app, f"popup:{labels.index('No, thank you') if 'No, thank you' in labels else 0}")
+
+
+def test_talk_shop_and_a_quiz_at_the_train_stops(app):
+    from dobrowney.games.klondike import train
+    start(app)
+    click(app, "food+10")
+    click(app, "buy")
+    ride_to(app, "brandon")
+    click(app, "talk")
+    assert {"talk:conductor", "talk:homesteader"} <= {b.key for b in app.screen.buttons}
+    click(app, "talk:conductor")
+    assert voices.person_clip("conductor") in app.audio.spoken
+    assert "conductor" in app.game.stories                 # warned about swindlers
+    click(app, "done")
+    click(app, "shop")                                     # a few things for the trip
+    click(app, "food+")
+    click(app, "buy")
+    ride_to(app, "regina")
+    click(app, "guide")                                    # the guidebook quiz
+    g = app.game
+    for _ in range(3):
+        assert app.popups[0].title.startswith("The guidebook says")
+        tip = train.TIPS[g.guide["tips"][g.guide["at"]]]
+        click(app, "popup:0" if tip.good else "popup:1")
+        assert app.popups[0].title == "Right!"
+        click(app, "popup:0")
+    assert app.popups[0].title == "The end of the guidebook" and "3 out of 3" in app.popups[0].body
+    click(app, "popup:0")
+    assert "guide" not in {b.key for b in app.screen.buttons}
+    click(app, "talk")
+    click(app, "talk:clara")                               # a companion on the train
+    assert voices.line("companion_clara") in app.audio.spoken
+    click(app, "join:clara")
+    click(app, "popup:0")
+    assert g.party[-1].name == "Clara Holt" and g.party[-1].profession == "reporter"
+    click(app, "done")
+    ride_to(app, "medicine_hat")
+    click(app, "talk")
+    click(app, "talk:lunch")
+    click(app, "done")
+    ride_to(app, "calgary")
+    assert g.flag("conman")
+
+
+def test_a_question_on_the_train_is_asked_again_after_loading(app, tmp_path):
+    g = state.new_game(["A", "B", "C"])
+    g.place, g.pending, g.money = "calgary", "conman", 300.0
+    state.save(g, tmp_path / "save.json")
+    app.set_screen(screens.TitleScreen(app))
+    click(app, "continue")
+    assert any(p.title == "A bargain?" for p in app.popups)
+    while app.popups:
+        labels = [b.label for b in app.popups[0].buttons]
+        click(app, f"popup:{labels.index('No, thank you') if 'No, thank you' in labels else 0}")
+    assert not app.game.pending and app.game.money == 300.0

@@ -14,10 +14,23 @@ def test_save_and_load_round_trip(tmp_path):
 
 def test_mid_trip_save_keeps_the_leg(tmp_path):
     g = state.new_game(["A", "B", "C"])
-    engine.depart(g, "calgary")
-    engine.travel_day(g, random.Random(1))
+    engine.depart(g, "brandon")
+    g.km_done = 100.0
     back = state.load(state.save(g, tmp_path / "s.json"))
-    assert back.leg == ("winnipeg", "calgary") and back.km_done == g.km_done
+    assert back.leg == ("winnipeg", "brandon") and back.km_done == g.km_done
+
+
+@pytest.mark.parametrize("km, leg, left", [(100, ("winnipeg", "brandon"), 100),
+                                           (700, ("regina", "medicine_hat"), 125),
+                                           (1329, ("medicine_hat", "calgary"), 284)])
+def test_a_save_on_the_old_line_to_calgary_lands_between_the_new_stops(tmp_path, km, leg, left):
+    g = state.new_game(["A", "B", "C"])
+    g.place, g.leg, g.km_done = None, ("brandon", "regina"), 0.0
+    text = g.to_json().replace('"brandon",\n  "regina"', '"winnipeg",\n  "calgary"')
+    text = text.replace('"km_done": 0.0', f'"km_done": {km}.0')
+    assert '"calgary"' in text
+    back = state.Game.from_json(text)
+    assert back.leg == leg and back.km_done == left and back.current_leg()
 
 
 def test_bad_save_files_are_ignored(tmp_path):

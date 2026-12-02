@@ -71,6 +71,7 @@ class Game:
     flags: list[str] = field(default_factory=list)        # easter eggs etc.
     scenes: list[str] = field(default_factory=list)       # cut-scenes already shown
     mine: dict = field(default_factory=dict)              # the gold claim (goldfields.py)
+    guide: dict = field(default_factory=dict)             # the guidebook quiz (train.py)
     gold: float = 0.0                                     # dollars' worth
     pending: str | None = None     # a decision the player must make first
     weather: str = ""              # today's: "clear", "rain", "snow" (for the travel scene)
@@ -117,10 +118,24 @@ class Game:
         d["diary"] = [DiaryEntry(**e) for e in d["diary"]]
         d["graves"] = [Grave(**x) for x in d.get("graves", [])]
         d["leg"] = tuple(d["leg"]) if d["leg"] else None
+        if d["leg"] == ("winnipeg", "calgary"):           # saved before the train's stops
+            d["leg"], d["km_done"] = _split_train_leg(d.get("km_done", 0.0))
         supplies = {k: 0 for k in world.ITEMS}
         supplies.update(d["supplies"])
         d["supplies"] = supplies
         return cls(**d)
+
+
+def _split_train_leg(km: float) -> tuple[tuple[str, str], float]:
+    """Where a party part-way from Winnipeg to Calgary is now that the train stops on the way
+    (the old line was 1,330 km; the stops' legs add up to about the same)."""
+    stops = ["winnipeg", "brandon", "regina", "medicine_hat", "calgary"]
+    for a, b in zip(stops, stops[1:]):
+        leg = next(l for l in world.LEGS if (l.start, l.end) == (a, b))
+        if km < leg.km or b == "calgary":
+            return (a, b), min(km, leg.km - 1)
+        km -= leg.km
+    raise AssertionError
 
 
 def new_game(names: list[str], pictures: list[str] | None = None,

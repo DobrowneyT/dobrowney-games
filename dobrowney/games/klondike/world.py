@@ -125,6 +125,17 @@ PLACES: dict[str, Place] = {p.key: p for p in [
           "The gateway to the West. Everyone is talking about the gold found in the "
           "Klondike. The outfitters' shops are full of people buying supplies.",
           price_factor=1.0),
+    # the train's stops across the prairies (#9)
+    Place("brandon", "Brandon", 49.85, -99.95, "town",
+          "A busy prairie town in the middle of the wheat farms. The train stops to take "
+          "on water and coal, and everyone gets off to stretch their legs.",
+          price_factor=1.0),
+    Place("regina", "Regina", 50.45, -104.61, "town",
+          "The capital of the North-West Territories, on flat prairie with hardly a tree. "
+          "The North-West Mounted Police have their headquarters here.", price_factor=1.05),
+    Place("medicine_hat", "Medicine Hat", 50.04, -110.68, "town",
+          "A railway town in the deep valley of the South Saskatchewan River. Railway "
+          "workers drilling for water here found natural gas instead!", price_factor=1.1),
     Place("calgary", "Calgary", 51.05, -114.07, "town",
           "A cattle town at the foot of the Rocky Mountains. A branch railway "
           "runs north from here to Edmonton.", price_factor=1.1),
@@ -230,7 +241,10 @@ class Leg:
 
 LEGS: list[Leg] = [
     # the railway
-    Leg("winnipeg", "calgary", TRAIN, 1330, "Across the prairies."),
+    Leg("winnipeg", "brandon", TRAIN, 215, "West across the prairies."),
+    Leg("brandon", "regina", TRAIN, 360, "Wheat fields, then open grassland."),
+    Leg("regina", "medicine_hat", TRAIN, 470, "The longest stretch of open prairie."),
+    Leg("medicine_hat", "calgary", TRAIN, 290, "Up towards the Rocky Mountains."),
     Leg("calgary", "ashcroft", TRAIN, 700, "Through the Rocky Mountains."),
     Leg("calgary", "edmonton", TRAIN, 300, "North on the branch line."),
     Leg("ashcroft", "vancouver", TRAIN, 330, "Down the Fraser Canyon to the sea."),

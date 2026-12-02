@@ -170,7 +170,7 @@ def test_shopkeeper_business_earns_more_and_reporter_stories_count_more():
 
 def test_the_reporter_writes_about_each_new_place():
     g = party("reporter", "")
-    g.place, g.leg, g.km_done = None, ("winnipeg", "calgary"), 0
+    g.place, g.leg, g.km_done = None, ("winnipeg", "brandon"), 0
     engine.arrive(g, rng())
     assert any("newspaper" in e.text for e in g.diary)
 

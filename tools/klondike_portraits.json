@@ -12,6 +12,19 @@
   "licence": "No restrictions",
   "page": "https://commons.wikimedia.org/wiki/File:Portraits_included_with_the_Columbus_Railway,_Power_%26_Light_Company_(CRP%26L)_collection,_photographs_-_DPLA_-_5e87d97861f96df0363af6288d6857da.jpg"
  },
+ "extra/conman": {
+  "box": [
+   0.318,
+   0.19,
+   0.418,
+   0.345
+  ],
+  "by": "",
+  "date": "circa 1890",
+  "file": "File:Employees of Kistler's Grocery, ca. 1890 - DPLA - 3ba5ba78e01e3f448405de8354072bba.jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Employees_of_Kistler%27s_Grocery,_ca._1890_-_DPLA_-_3ba5ba78e01e3f448405de8354072bba.jpg"
+ },
  "party/man-grown-up-1": {
   "box": [
    0.4042,
@@ -272,6 +285,19 @@
   "licence": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Claflin_Brothers_%26_Co._in_Nome,_Alaska,_Sept._28,_1899_-_DPLA_-_9279606701cd45d7581e2556f08019ca.jpg"
  },
+ "people/conductor": {
+  "box": [
+   0.575,
+   0.48,
+   0.654,
+   0.602
+  ],
+  "by": "Alexander Ross",
+  "date": "7 November 1885",
+  "file": "File:Donald A. Smith driving the Last Spike to complete the Canadian Pacific Railway, 1885.jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Donald_A._Smith_driving_the_Last_Spike_to_complete_the_Canadian_Pacific_Railway,_1885.jpg"
+ },
  "people/destruction": {
   "box": [
    0.6013,
@@ -311,6 +337,19 @@
   "licence": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Captain_Jack_or_Grizzly_Bear_Paw,_medicine_man_of_Kisbyyoks,_Wellcome_V0018130.jpg"
  },
+ "people/guide_seller": {
+  "box": [
+   0.625,
+   0.213,
+   0.725,
+   0.368
+  ],
+  "by": "",
+  "date": "circa 1890",
+  "file": "File:Employees of Kistler's Grocery, ca. 1890 - DPLA - 3ba5ba78e01e3f448405de8354072bba.jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Employees_of_Kistler%27s_Grocery,_ca._1890_-_DPLA_-_3ba5ba78e01e3f448405de8354072bba.jpg"
+ },
  "people/gwichin": {
   "box": [
    0.4286,
@@ -336,6 +375,19 @@
   "file": "File:Claflin Brothers & Co. in Nome, Alaska, Sept. 28, 1899 - DPLA - 9279606701cd45d7581e2556f08019ca.jpg",
   "licence": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Claflin_Brothers_%26_Co._in_Nome,_Alaska,_Sept._28,_1899_-_DPLA_-_9279606701cd45d7581e2556f08019ca.jpg"
+ },
+ "people/homesteader": {
+  "box": [
+   0.55,
+   0.305,
+   0.68,
+   0.415
+  ],
+  "by": "Miriam Elstor",
+  "date": "1911",
+  "file": "File:Ruthenian settlers, Alberta (HS85-10-23668).jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Ruthenian_settlers,_Alberta_(HS85-10-23668).jpg"
  },
  "people/isaac": {
   "box": [
@@ -375,6 +427,19 @@
   "file": "File:Jack London by Arnold Genthe, c. 1900, gelatin silver print, from the National Portrait Gallery - NPG-9800114C 1.jpg",
   "licence": "CC0",
   "page": "https://commons.wikimedia.org/wiki/File:Jack_London_by_Arnold_Genthe,_c._1900,_gelatin_silver_print,_from_the_National_Portrait_Gallery_-_NPG-9800114C_1.jpg"
+ },
+ "people/lunch": {
+  "box": [
+   0.369,
+   0.297,
+   0.411,
+   0.366
+  ],
+  "by": "La Roche, Frank, 1853-1934",
+  "date": "circa 1895",
+  "file": "File:Family standing atop stump, ca. 1895 - DPLA - 47743656b9a0060e22f4f660d9428a6b.jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Family_standing_atop_stump,_ca._1895_-_DPLA_-_47743656b9a0060e22f4f660d9428a6b.jpg"
  },
  "people/martha": {
   "box": [

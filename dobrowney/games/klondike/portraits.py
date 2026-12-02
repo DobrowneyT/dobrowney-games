@@ -2,7 +2,7 @@
 tools/make_klondike_portraits.py) in assets/klondike/portraits/<name>.jpg.
 
     people/<person key>    everyone you meet (people.py)
-    extra/<speaker>        others who speak in pop-ups (the cat man)
+    extra/<speaker>        others who speak in pop-ups (the cat man, the con man)
     party/<gender>-<age>-<n>   to choose from for your own travellers
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ GENDERS = ("woman", "man")
 AGES = ("young", "grown-up", "older")
 PER_SET = 3
 PARTY = [f"party/{g}-{a}-{n}" for g in GENDERS for a in AGES for n in range(1, PER_SET + 1)]
-EXTRA = {"cat_seller": "extra/cat_seller"}
+EXTRA = {"cat_seller": "extra/cat_seller", "conman": "extra/conman"}
 SPEAKERS = {"mountie": "people/mountie_wp", **EXTRA}
 
 

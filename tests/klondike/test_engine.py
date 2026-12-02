@@ -70,14 +70,21 @@ def test_prices_follow_the_place():
 def test_train_fare_and_trip(monkeypatch):
     NoEvents(monkeypatch)
     g = game(food=500)
-    engine.depart(g, "calgary")
-    assert g.money == round(world.START_MONEY - 0.03 * 1330 * 3, 2)
+    paid = 0.0
     days = 0
-    while g.leg:
-        engine.travel_day(g, rng())
-        days += 1
-    assert g.place == "calgary" and days == 3
-    assert g.visited == ["winnipeg", "calgary"]
+    for stop in ("brandon", "regina", "medicine_hat", "calgary"):   # the train's stops
+        before = g.money
+        engine.depart(g, stop)
+        paid += before - g.money
+        while g.leg:
+            engine.travel_day(g, rng())
+            days += 1
+        if g.pending:                                    # the con man: say no
+            engine.choose(g, "no", rng())
+        assert g.place == stop
+    assert paid == pytest.approx(0.03 * 1335 * 3, abs=0.02)
+    assert days == 4                                      # a day between each stop
+    assert g.visited == ["winnipeg", "brandon", "regina", "medicine_hat", "calgary"]
 
 
 def test_heavy_loads_are_relayed():
@@ -170,7 +177,7 @@ def test_rest_and_hunt_on_the_trail():
 
 def test_no_actions_on_a_train():
     g = game()
-    engine.depart(g, "calgary")
+    engine.depart(g, "brandon")
     assert engine.actions(g) == []
 
 
@@ -354,14 +361,14 @@ def test_score_rewards_hard_routes():
 # ---- graves -----------------------------------------------------------------------------
 def test_a_death_on_the_trail_leaves_a_grave_on_the_way():
     g = new_game(["Ada", "Ben", "Cora"])
-    g.place, g.leg, g.km_done = None, ("winnipeg", "calgary"), 665.0      # halfway
+    g.place, g.leg, g.km_done = None, ("regina", "medicine_hat"), 235.0      # halfway
     g.party[0].health = 1
     g.supplies["food"] = 0
     msgs = engine.pass_day(g, random.Random(1), "rest")
     m = next(m for m in msgs if m.grave is not None)
     gr = g.graves[m.grave]
-    assert gr.name == "Ada" and gr.where == "on the trail to Calgary" and gr.words == ""
-    a, b = world.PLACES["winnipeg"], world.PLACES["calgary"]
+    assert gr.name == "Ada" and gr.where == "on the trail to Medicine Hat" and gr.words == ""
+    a, b = world.PLACES["regina"], world.PLACES["medicine_hat"]
     assert gr.lat == pytest.approx((a.lat + b.lat) / 2, abs=0.01)
     assert gr.lon == pytest.approx((a.lon + b.lon) / 2, abs=0.01)
     assert "Ada has died" in m.text and "Ada has died" in g.diary[-1].text

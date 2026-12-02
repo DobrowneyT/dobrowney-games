@@ -44,7 +44,7 @@ SCENES: dict[str, Scene] = {s.key: s for s in [
           "prairie, then the mountains, then the sea. The Klondike is a long way off.",
           (Shot("winnipeg_view", (0, 0.5), (1, 0.5), 7.5),
            Shot("cpr_train", (0, 1), (1, 0), 7.5)),
-          lambda g: g.leg == ("winnipeg", "calgary")),
+          lambda g: g.leg == ("winnipeg", "brandon")),
     Scene("rockies", "Into the mountains",
           "The train climbs into the mountains. It crosses tall wooden bridges, curls around "
           "loops, and follows rivers of cold green water from the glaciers.",

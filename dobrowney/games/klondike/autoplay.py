@@ -12,19 +12,22 @@ from dataclasses import dataclass
 from . import engine, goldfields, state, world
 from .state import Game, new_game
 
+RAILWAY = ["brandon", "regina", "medicine_hat", "calgary"]     # every route starts by train
 ROUTE_PLANS = {
-    "white_pass": ["calgary", "ashcroft", "vancouver", "skagway", "white_pass", "bennett",
-                   "miles_canyon", "hootalinqua", "five_finger", "fort_selkirk", "dawson"],
-    "chilkoot": ["calgary", "ashcroft", "vancouver", "dyea", "chilkoot", "bennett",
-                 "miles_canyon", "hootalinqua", "five_finger", "fort_selkirk", "dawson"],
-    "stikine": ["calgary", "ashcroft", "vancouver", "wrangell", "telegraph_creek", "teslin",
-                "hootalinqua", "five_finger", "fort_selkirk", "dawson"],
-    "ashcroft": ["calgary", "ashcroft", "quesnel", "hazelton", "telegraph_creek", "teslin",
-                 "hootalinqua", "five_finger", "fort_selkirk", "dawson"],
-    "mackenzie": ["calgary", "edmonton", "athabasca_landing", "fort_smith", "fort_simpson",
-                  "fort_mcpherson", "wind_river", "stewart_river", "dawson"],
-    "overland": ["calgary", "edmonton", "peace_river", "fort_st_john", "fort_nelson",
-                 "pelly_banks", "fort_selkirk", "dawson"],
+    "white_pass": RAILWAY + ["ashcroft", "vancouver", "skagway", "white_pass", "bennett",
+                             "miles_canyon", "hootalinqua", "five_finger", "fort_selkirk",
+                             "dawson"],
+    "chilkoot": RAILWAY + ["ashcroft", "vancouver", "dyea", "chilkoot", "bennett",
+                           "miles_canyon", "hootalinqua", "five_finger", "fort_selkirk",
+                           "dawson"],
+    "stikine": RAILWAY + ["ashcroft", "vancouver", "wrangell", "telegraph_creek", "teslin",
+                          "hootalinqua", "five_finger", "fort_selkirk", "dawson"],
+    "ashcroft": RAILWAY + ["ashcroft", "quesnel", "hazelton", "telegraph_creek", "teslin",
+                           "hootalinqua", "five_finger", "fort_selkirk", "dawson"],
+    "mackenzie": RAILWAY + ["edmonton", "athabasca_landing", "fort_smith", "fort_simpson",
+                            "fort_mcpherson", "wind_river", "stewart_river", "dawson"],
+    "overland": RAILWAY + ["edmonton", "peace_river", "fort_st_john", "fort_nelson",
+                           "pelly_banks", "fort_selkirk", "dawson"],
 }
 
 OUTFITS = {   # units bought in Winnipeg
@@ -73,7 +76,8 @@ def play(route: str, seed: int, plan: str = "wages", packers: bool = True,
         if g.pending:
             answer = {"rapids": "portage", "mounties": "buy" if any(
                 c == "buy" for c, _ in _last_choices(g)) else "back", "frozen": "camp",
-                      "dawson": plan, "kitten": "yes", "claim_offer": "keep"}[g.pending]
+                      "dawson": plan, "kitten": "yes", "claim_offer": "keep",
+                      "conman": "no", "guide": "good"}[g.pending]
             engine.choose(g, answer, rng)
             continue
         if goldfields.active(g):

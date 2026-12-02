@@ -26,7 +26,7 @@ def at(place, day):
 
 
 @pytest.mark.parametrize("leg, kind", [
-    (("winnipeg", "calgary"), "train"),
+    (("winnipeg", "brandon"), "train"),
     (("vancouver", "skagway"), "steamer"),
     (("wrangell", "telegraph_creek"), "riverboat"),
     (("bennett", "miles_canyon"), "rowing"),
@@ -75,7 +75,7 @@ def test_every_scene_draws_and_moves(monkeypatch, kind, winter):
 
 def test_it_slows_to_a_stop_when_the_party_stops():
     pygame.init()
-    g = on(("winnipeg", "calgary"))
+    g = on(("winnipeg", "brandon"))
     scene = TravelScene(pygame.Rect(0, 0, 768, 688))
     for _ in range(60):
         scene.update(g, 1 / 30, moving=True)

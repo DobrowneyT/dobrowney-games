@@ -34,7 +34,7 @@ def test_sounds_are_small():
 def test_the_train_whistles_leaving_and_arriving():
     g = game()
     b = sounds.before(g)
-    engine.depart(g, "calgary")
+    engine.depart(g, "brandon")
     assert sounds.after(b, g) == ["train_leave"]        # not coins for the fare
     rng = random.Random(1)
     while g.leg:
@@ -110,7 +110,7 @@ def test_every_place_has_a_region_with_a_tune():
 def test_the_music_follows_the_journey():
     autumn = date(1897, 9, 1)
     assert sounds.music_for(game(day=autumn)) == "prairie"                    # Winnipeg
-    assert sounds.music_for(game(place=None, leg=("winnipeg", "calgary"), day=autumn)) == "prairie"
+    assert sounds.music_for(game(place=None, leg=("winnipeg", "brandon"), day=autumn)) == "prairie"
     assert sounds.music_for(game(place=None, leg=("calgary", "ashcroft"), day=autumn)) == "coast"
     assert sounds.music_for(game(place="vancouver", day=autumn)) == "coast"
     assert sounds.music_for(game(place=None, leg=("dyea", "chilkoot"), day=autumn)) == "passes"

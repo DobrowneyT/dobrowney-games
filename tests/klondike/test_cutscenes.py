@@ -25,7 +25,7 @@ def game(place=None, leg=None):
 
 
 @pytest.mark.parametrize("place, leg, key", [
-    (None, ("winnipeg", "calgary"), "winnipeg"),
+    (None, ("winnipeg", "brandon"), "winnipeg"),
     (None, ("calgary", "ashcroft"), "rockies"),
     ("skagway", None, "skagway"),
     (None, ("dyea", "chilkoot"), "golden_stairs"),
