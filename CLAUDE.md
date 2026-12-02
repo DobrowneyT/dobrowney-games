@@ -188,24 +188,19 @@ Workflow labels (every open issue has exactly one):
 Topic labels: `game:klondike`, `launchpad`, `core`, `mini-game`, `new-game`, `feature`,
 `bug`, `art-sound`, `playtester`, `question`.
 
-## Waiting on the owner (`triage` issues, 2026-11-29)
+## Waiting on the owner (`triage` issues, 2026-12-01)
 
 Ask these when the owner is around; don't guess.
 
-- **#9 things to do on the train**: which of the listed ideas (talk to passengers, prairie
-  town stop, conductor, window weather, card/guessing game, map seller, con man), and how
-  many stops?
-- **#13 Dawson ending** (umbrella): the claim (#35) is done; **#36 wages** and **#37 business**
-  need the owner to pick the jobs / businesses and whether each gets its own mini-game.
-- **#40 downloads/executables**: which systems, one download or one per game, when to
-  publish, unsigned apps OK?
-- **#43 portraits follow-up**: the owner is looking for a more game-like look; search other
-  archives for a Métis woman, older faces and a young Martha Black?
 - **#18–#24 new games**: each needs a one-page design (`docs/<id>-design.md`: goal,
   what the kid learns, main screens, the first playable slice) agreed with the owner before
   code. Ask which game comes next.
 
 ## Next tasks, in order
 
-See the issues (milestone order): train interactions → next game.
-Also ready, not yet placed in that order by the owner: #38 (start in July 1897).
+See the issues (milestone order): train interactions (#9) → next game.
+Also ready (answers in each issue body), not yet placed in that order by the owner:
+#38 (start in July 1897), #36 wages and #37 business in Dawson (#13 closes with them),
+#40 downloads (Windows, macOS, .deb; built on a version tag), #43 portraits (make two
+looks, painted and pixel, for the owner to compare; search archives for a Métis woman
+and older faces).
