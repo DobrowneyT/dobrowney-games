@@ -906,6 +906,45 @@ def test_choose_your_travellers_pictures(app):
     assert [p.portrait for p in app.game.party] == s.pics
 
 
+def test_click_a_face_to_see_the_faces_bigger(app):
+    from dobrowney.games.klondike import portraits
+    from dobrowney.games.klondike.ui import pictures
+    click(app, "new")
+    s = app.screen
+    s.fields[1].value = "Ben"
+    gender, age, n = portraits.parts(s.pics[1])
+    click(app, "pic:1")                                  # the small picture
+    picker = app.popups[0]
+    assert picker.title == "Choose a face for Ben"
+    faces = [b for b in picker.buttons if b.key.startswith("face:") and b.key != "face:keep"]
+    assert [f.pic for f in faces] == [portraits.in_set(gender, age, k)
+                                      for k in range(1, portraits.PER_SET + 1)]
+    assert all(f.rect.size == (160, 200) for f in faces)      # full size: nothing scaled
+    assert [f.selected for f in faces] == [k == n for k in range(1, portraits.PER_SET + 1)]
+    for f in faces:                                      # the pictures are really there
+        assert pictures.portrait(f.pic, f.rect.size) is not None
+    other = n % portraits.PER_SET + 1
+    click(app, f"face:{other}")
+    assert not app.popups
+    assert s.pics[1] == portraits.in_set(gender, age, other)
+    assert s.button("pic:1").pic == s.pics[1]           # the small picture changed too
+    click(app, "pic:0")                                  # "Keep this one" changes nothing
+    before = list(s.pics)
+    click(app, "face:keep")
+    assert not app.popups and s.pics == before
+    click(app, "pic:0")                                  # and Esc just closes it
+    app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode=""))
+    assert not app.popups and s.pics == before
+
+
+def test_the_names_screen_words_fit(app):
+    from dobrowney.core import widgets as w
+    click(app, "new")
+    line = ("2 to 5 travellers. The first one is you, the diary keeper. Click a box to "
+            "change it, or a face to see it bigger.")
+    assert w.font(19).size(line)[0] < screens.W - 40
+
+
 def test_create_travellers_with_professions(app):
     from dobrowney.games.klondike import professions, portraits
     click(app, "new")
