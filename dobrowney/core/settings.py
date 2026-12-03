@@ -1,6 +1,7 @@
 """Settings shared by every game (sound volume, mute, ...), in one small JSON file:
-~/.local/share/dobrowney-games/settings.json. Turning the sound off in one game turns
-it off in all of them.
+settings.json in Dobrowney Games' data folder (saves.py: ~/.local/share/dobrowney-games
+on Linux, %APPDATA%\\dobrowney-games on Windows, ~/Library/Application Support/dobrowney-games
+on macOS). Turning the sound off in one game turns it off in all of them.
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ from . import saves
 
 
 def default_path() -> Path:
-    return saves.data_home() / "dobrowney-games" / "settings.json"
+    return saves.data_root() / "settings.json"
 
 
 def load(path: Path | None = None) -> dict:

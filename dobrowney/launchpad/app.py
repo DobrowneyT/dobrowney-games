@@ -4,10 +4,12 @@ Each game runs as its own process, so a crash in one game never takes the launch
 down, and kidnet's play-time tracking (which recognises kidgames' per-game launcher
 scripts) counts the time against the right game. When kidgames installed the games,
 DOBROWNEY_PLAY_DIR points at its game folders and the launch pad uses their `play`
-scripts; otherwise it runs `python3 -m dobrowney GAME`.
+scripts; in a downloaded copy (#40) it runs its own executable with the game's id;
+otherwise it runs `python3 -m dobrowney GAME`.
 
 Installed by kidgames, it also offers new versions (see updates.py): Yes asks kidgames
-to update, and the launch pad then restarts itself through its own play script.
+to update, and the launch pad then restarts itself through its own play script. A
+downloaded copy says when a newer one is on the downloads page (releases.py).
 """
 from __future__ import annotations
 
@@ -21,11 +23,11 @@ from typing import Callable
 
 import pygame
 
-from dobrowney import games
+from dobrowney import games, version
 from dobrowney.core import assets, audio, saves, settings_screen
 from dobrowney.core import widgets as w
 
-from . import updates
+from . import releases, updates
 
 W, H = 1280, 720
 
@@ -63,6 +65,8 @@ def game_command(game_id: str, window: bool) -> list[str]:
         script = Path(play_dir) / game_id / "play"
         if script.is_file() and os.access(script, os.X_OK):
             return [str(script)] + extra
+    if version.frozen():                        # the downloaded executable starts the game
+        return [sys.executable, game_id] + extra
     return [sys.executable, "-m", "dobrowney", game_id] + extra
 
 
@@ -70,7 +74,9 @@ class Launchpad:
     def __init__(self, window: bool = False,
                  runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
                  updater: updates.Updater | None = None,
-                 restart: Callable[[], None] | None = None):
+                 restart: Callable[[], None] | None = None,
+                 release: releases.Checker | None = None,
+                 open_page: Callable[[str], object] = releases.open_page):
         self.window = window
         self.runner = runner
         self.running = True
@@ -81,6 +87,10 @@ class Launchpad:
         self.restart = restart or self.restart_self
         if self.updater:
             self.updater.start()
+        elif release is None:
+            release = releases.for_this_copy()   # a downloaded copy: any newer version?
+        self.release = None if self.updater else release
+        self.open_page = open_page
         pygame.init()
         w._fonts.clear()
         settings_screen.apply_saved()
@@ -99,6 +109,8 @@ class Launchpad:
         self.open_window()
         self.icons = {g.id: self._icon(g.id) for g in games.GAMES}
         self.layout()
+        if self.release:
+            self.release.start()                # in the background, once
 
     def open_window(self) -> None:
         pygame.display.init()
@@ -135,13 +147,27 @@ class Launchpad:
     BANNER = pygame.Rect(40, H - 150, W - 80, 60)
 
     def banner_buttons(self) -> list[w.Button]:
+        r = self.BANNER
+        if self.release and self.release.banner():
+            return [w.Button((r.right - 400, r.y + 8, 220, 44), "Open the page", self.show_release,
+                             size=20, key="release:open"),
+                    w.Button((r.right - 170, r.y + 8, 150, 44), "Not now", self.release.hide,
+                             size=20, key="release:no")]
         if not self.updater or self.updater.phase != updates.OFFER:
             return []
-        r = self.BANNER
         return [w.Button((r.right - 330, r.y + 8, 150, 44), "Yes", self.updater.accept,
                          size=20, key="update:yes"),
                 w.Button((r.right - 170, r.y + 8, 150, 44), "Not now", self.updater.decline,
                          size=20, key="update:no")]
+
+    def show_release(self) -> None:
+        try:
+            self.open_page(self.release.link)
+            if pygame.display.get_surface():
+                pygame.display.iconify()        # out of the way, so the web browser shows
+        except Exception:
+            pass
+        self.release.hide()
 
     @property
     def updating(self) -> bool:
@@ -247,7 +273,14 @@ class Launchpad:
         for b in self.buttons:
             b.draw(s, mouse)
         note = self.updater.banner() if self.updater else ""
-        if note:
+        news = self.release.banner() if self.release else ""
+        if news:
+            w.panel(s, self.BANNER, (255, 248, 230))
+            w.text(s, news, (self.BANNER.x + 20, self.BANNER.y + 6), 20, w.INK, bold=True)
+            w.text(s, self.release.link, (self.BANNER.x + 20, self.BANNER.y + 34), 15, w.MUTED)
+            for b in self.banner_buttons():
+                b.draw(s, mouse)
+        elif note:
             w.panel(s, self.BANNER, (255, 248, 230))
             if self.updating:
                 note += "  Please wait, the games will be back in a moment."

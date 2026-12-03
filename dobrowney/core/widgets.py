@@ -35,11 +35,16 @@ def text_size() -> str:
     return next((k for k, v in TEXT_SIZES.items() if v == _text_scale), "normal")
 
 
+# the old-paper look: DejaVu Serif on Linux (fonts-dejavu-core); Georgia or Times on
+# Windows and macOS (the downloads, #40); pygame's own font if none is found
+SERIFS = "dejavuserif,liberationserif,freeserif,georgia,timesnewroman,times,serif"
+
+
 def font(size: int, bold: bool = False) -> pygame.font.Font:
     key = (size, bold)
     if key not in _fonts:
         size = round(size * _text_scale)
-        name = pygame.font.match_font("dejavuserif,liberationserif,freeserif,serif", bold=bold)
+        name = pygame.font.match_font(SERIFS, bold=bold)
         _fonts[key] = pygame.font.Font(name, size) if name else pygame.font.Font(None, size + 6)
     return _fonts[key]
 

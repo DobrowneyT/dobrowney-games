@@ -6,3 +6,6 @@ saves/
 *.sav
 # never commit anything from the original MECC games
 mecc/
+dobrowney/_release.py
+build/
+dist/

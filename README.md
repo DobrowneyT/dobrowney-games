@@ -23,7 +23,29 @@ python3 -m dobrowney --list       # game ids
 sound off and on (in every game). **Settings** (on the launch pad and in every game's Esc
 menu) has the music and sound-effect volumes, large text, and full screen or window;
 they're saved for every game. Saves go to
-`~/.local/share/dobrowney-games/GAME/`, never into the game folder.
+`~/.local/share/dobrowney-games/GAME/` (on Linux), never into the game folder.
+
+## Downloads (Windows, macOS, Ubuntu)
+
+Ready-to-run copies of the launch pad and every game, with nothing else to install, are on
+the [Releases page](https://github.com/DobrowneyT/dobrowney-games/releases/latest):
+a `.zip` for Windows, a `.zip` with the app for macOS (Apple chip or Intel), and a `.deb`
+for Ubuntu 24.04 / Linux Mint 22 and newer. The release notes say how to open them the
+first time (they aren't signed). They play offline; the launch pad only checks, once at
+the start, whether a newer version is on that page.
+
+Saves and settings go in each system's usual place: `~/.local/share/dobrowney-games`
+(Linux), `%APPDATA%\dobrowney-games` (Windows), `~/Library/Application Support/dobrowney-games`
+(macOS).
+
+**Making a release** (the owner): tag a version and push the tag; GitHub Actions
+(`.github/workflows/release.yml`) builds all of them with PyInstaller
+(`packaging/dobrowney-games.spec`), runs each one's `--self-test`, and makes the Release.
+
+```bash
+git checkout main && git pull
+git tag v1.0 && git push origin v1.0
+```
 
 ## Install on the kids' laptop (kidgames)
 
@@ -66,6 +88,7 @@ dobrowney/
 assets/GAME/         images and sounds, one folder per game (CREDITS.md lists every file)
 tests/GAME/          tests per game; tests/core, tests/launchpad
 tools/               developer scripts, e.g. tools/make_klondike_sounds.py
+packaging/           the downloads: PyInstaller spec, .deb script, release notes
 ```
 
 Pygame 2.5.2 / Python 3.12 are the versions in Linux Mint 22 (Ubuntu 24.04), the target.

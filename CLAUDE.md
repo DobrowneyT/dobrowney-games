@@ -44,7 +44,9 @@ starts them. Python + Pygame, fully offline, made for an old Linux laptop.
 dobrowney/__main__.py       python3 -m dobrowney [GAME] [--window] [--list]
 dobrowney/games/__init__.py GAMES: id, title, tagline, ages, subjects (the registry)
 dobrowney/core/             shared: widgets.py (colours, fonts, Button, TextField, text),
-                            saves.py (~/.local/share/dobrowney-games/GAME), assets.py,
+                            saves.py (~/.local/share/dobrowney-games/GAME on Linux;
+                            %APPDATA% on Windows, ~/Library/Application Support on
+                            macOS), assets.py (repo, or the bundle's sys._MEIPASS),
                             audio.py (effects, loops, music, M = mute), settings.py
                             (~/.local/share/dobrowney-games/settings.json, all games),
                             settings_screen.py (the Settings panel: volumes, mute, text
@@ -61,6 +63,11 @@ dobrowney/launchpad/app.py  the picker; runs each game as its own process (music
                             badges, remembers the last game: launchpad/state.json)
 dobrowney/launchpad/updates.py  offers new versions via kidgames' files in
                             /var/lib/kidgames (DOBROWNEY_UPDATE_DIR in tests)
+dobrowney/launchpad/releases.py a downloaded copy only: asks GitHub for the latest
+                            release once, in the background, silent on any failure
+dobrowney/version.py        TAG (from _release.py, written by the release build only)
+dobrowney/selftest.py       --self-test FILE: checks a build (games, assets, sound, font,
+                            starting a copy of itself); CI runs it on every download
 dobrowney/games/klondike/   world, people, events, engine, state, autoplay (rules) + ui/
 assets/GAME/                icon.png, sounds/*.ogg, music/*.ogg, maps/*.jpg,
                             scenes/*.jpg; assets/launchpad/icon.png
@@ -69,6 +76,9 @@ tools/                      developer scripts (not run by the games): building t
 tests/GAME/, tests/core/, tests/launchpad/, tests/test_registry.py
 kidgames.game               packages=, run=, games= for kidgames (kept in sync by a test)
 install.sh                  standalone install to /opt/dobrowney-games (non-kidgames)
+packaging/                  the downloads (#40): dobrowney-games.spec (PyInstaller, one
+                            folder; macOS .app), build-deb.sh, release-notes.md;
+                            .github/workflows/release.yml builds them on a v* tag
 docs/klondike-design.md     Klondike's design + flowchart; docs/ideas.md: future games
 ```
 
@@ -76,6 +86,13 @@ docs/klondike-design.md     Klondike's design + flowchart; docs/ideas.md: future
 in `GAMES`, `assets/<id>/icon.png`, `tests/<id>/`, and `<id>` on the `games=` line of
 `kidgames.game` (`tests/test_registry.py` checks all of this). Ids are kidgames short
 names: lowercase letters, digits, `-`.
+
+**Downloads (#40):** a version tag builds Windows (.zip), macOS (Apple and Intel .app in a
+.zip) and a .deb with PyInstaller (a build tool only, not a game dependency) and makes a
+GitHub Release. The frozen launch pad starts games as `<its executable> GAME`. The games
+must not use the network; only `launchpad/releases.py` does, and only in a frozen build
+with a TAG. Fonts: DejaVu Serif on Linux, Georgia/Times on Windows and macOS
+(`widgets.SERIFS`); don't bundle fonts that aren't CC0/public domain.
 
 When something is useful to more than one game (sound player, dialogue box, mini-games,
 map drawing), move it into `core/` with its tests.
@@ -227,6 +244,6 @@ Ask these when the owner is around; don't guess.
 
 See the issues (milestone order): next game.
 Also ready (answers in each issue body), not yet placed in that order by the owner:
-#40 downloads (Windows, macOS, .deb; built on a version tag), #43 portraits (make two
+#43 portraits (make two
 looks, painted and pixel, for the owner to compare; search archives for a Métis woman
 and older faces).
