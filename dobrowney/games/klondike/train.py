@@ -38,11 +38,20 @@ SIGHTS = {
             "says it is many miles off, and the train is quite safe.",
 }
 HARVEST = (8, 9)                 # months when the wheat is being cut
+GROWING = (6, 7)                 # the wheat is still green
+GREEN_WHEAT = ("Fields of green wheat ripple in the wind as far as you can see. In a few "
+               "weeks it will turn gold, and the farmers will cut it.")
 
 
 def sights_left(g) -> list[str]:
     return [k for k in SIGHTS if not g.flag(f"sight:{k}")
-            and (k != "wheat" or g.day.month in HARVEST)]
+            and (k != "wheat" or g.day.month in HARVEST + GROWING)]
+
+
+def sight_text(g, key: str) -> str:
+    if key == "wheat" and g.day.month in GROWING:
+        return GREEN_WHEAT
+    return SIGHTS[key]
 
 
 def window(g, rng: random.Random) -> Ev | None:
@@ -53,8 +62,9 @@ def window(g, rng: random.Random) -> Ev | None:
     g.flags.append(f"sight:{key}")
     opener = {"rain": "Rain streams down the window. ",
               "snow": "Snow blows past the window. "}.get(g.weather, "")
-    g.write("From the train window: " + SIGHTS[key])
-    return Ev("window", "From the window", opener + SIGHTS[key])
+    text = sight_text(g, key)
+    g.write("From the train window: " + text)
+    return Ev("window", "From the window", opener + text)
 
 
 # ---- tickets, please ---------------------------------------------------------------------

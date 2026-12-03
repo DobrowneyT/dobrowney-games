@@ -89,6 +89,13 @@ class TitleScreen(Screen):
 
 
 # ---- party names -------------------------------------------------------------------
+# how the news came (#38): the steamships Excelsior (San Francisco, 14-15 July 1897) and
+# Portland (Seattle, 17 July) brought the first miners home with their gold
+OPENING = ("Big news in the newspapers! Two ships have just sailed in from the far north, "
+           "full of miners carrying bags of gold. They found it in the Klondike, far away in "
+           "the Yukon. First, buy your outfit at the store. Then take the train west.")
+
+
 class NamesScreen(Screen):
     """Who is going: 2 to 5 travellers (3 to start with). Each gets a card: picture, name,
     profession (a perk for the party), age, gender and hometown."""
@@ -204,9 +211,7 @@ class NamesScreen(Screen):
                                  [dict(d) for d in self.details])
         self.app.save()
         self.app.set_screen(ShopScreen(self.app))
-        self.app.popup("Winnipeg, August 1897",
-                       "Gold has been found in the Klondike, far away in the Yukon! First, "
-                       "buy your outfit at the store. Then take the train west.")
+        self.app.popup("Winnipeg, July 1897", OPENING)
 
     def event(self, e):
         if e.type == pygame.KEYDOWN and e.key in (pygame.K_TAB, pygame.K_RETURN):
@@ -830,7 +835,7 @@ class EndScreen(Screen):
         rows.append(("Stories collected", str(s["stories"])))
         if s["route"]:
             rows.append(("Your route", f"{s['route']} (score x{s['bonus']})"))
-        rows.append(("Days on the journey", str((g.day - world.START_DATE).days)))
+        rows.append(("Days on the journey", str((g.day - g.started).days)))
         rows.append(("SCORE", f"{s['total']:,}"))
         for label, value in rows:
             bold = label == "SCORE"

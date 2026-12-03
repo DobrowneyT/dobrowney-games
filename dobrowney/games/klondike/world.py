@@ -90,7 +90,7 @@ BOAT_BUILD_DAYS = (8, 12)        # a range: some boats go quicker than others
 PACKER_PRICE_PER_LB = 0.12      # hire packers to carry the outfit over a pass
 
 START_MONEY = 1200.0
-START_DATE = date(1897, 8, 2)
+START_DATE = date(1897, 7, 20)   # the week the news of the gold reached the world (#38)
 PARTY_SIZE = 3                  # a usual party; the player chooses 2 to 5
 MIN_PARTY, MAX_PARTY = 2, 5
 # starting money: some for the things a party shares (tools, a tent), and each traveller

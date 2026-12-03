@@ -94,6 +94,12 @@ class Game:
             return None
         return next(l for l in world.LEGS if (l.start, l.end) == self.leg)
 
+    @property
+    def started(self) -> date:
+        """The day this journey began: the diary's first page (a game saved before the
+        start moved to July 1897, #38, began in August)."""
+        return date.fromisoformat(self.diary[0].day) if self.diary else world.START_DATE
+
     def load_lb(self) -> float:
         """Weight of everything the party carries (horses walk on their own)."""
         return sum(self.supplies[k] * it.weight for k, it in world.ITEMS.items())

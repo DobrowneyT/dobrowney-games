@@ -22,6 +22,13 @@ get off decides your route.
 
 Real rules the game uses:
 
+- **The start: 20 July 1897.** Gold was found on Bonanza Creek in August 1896, but the
+  world only heard a year later, when the steamships *Excelsior* (San Francisco, 14-15
+  July 1897) and *Portland* (Seattle, 17 July, "a ton of gold") brought the first rich
+  miners home. The game starts in Winnipeg the week the news is in the papers. The
+  fastest parties (White Pass, fall 1897) reach Dawson over the ice in early December;
+  the all-Canadian routes in the fall of 1898; the Mackenzie in 1899.
+
 - **The ton of goods.** The North-West Mounted Police at the passes turned back anyone without about a year's supplies (roughly 1,150 lb of food plus gear). On the Skagway routes you can't pass the summit without it.
 - **The seasons.** Lakes and rivers freeze from October to late May. Arrive at a lake in the fall and you build a cabin and wait for spring.
 - **The rapids.** Miles Canyon and the White Horse Rapids wrecked boats; from 1898 the Mounties made boats take a pilot. Pay one, walk around (portage), or risk it.
@@ -30,7 +37,7 @@ Real rules the game uses:
 
 ```mermaid
 flowchart TD
-    W["Winnipeg, Aug 1897<br/>Outfitter: buy food, gear, tools, animals<br/>Diary begins"] --> T["CPR train west<br/>stops: Brandon, Regina, Medicine Hat"]
+    W["Winnipeg, 20 July 1897<br/>Outfitter: buy food, gear, tools, animals<br/>Diary begins"] --> T["CPR train west<br/>stops: Brandon, Regina, Medicine Hat"]
     T --> C{"Where do you get off?"}
 
     C -->|Calgary| E["Edmonton"]

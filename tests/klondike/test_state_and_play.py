@@ -33,6 +33,14 @@ def test_a_save_on_the_old_line_to_calgary_lands_between_the_new_stops(tmp_path,
     assert back.leg == leg and back.km_done == left and back.current_leg()
 
 
+def test_the_journey_starts_the_week_the_news_came():
+    from datetime import date
+    g = state.new_game(["A", "B"])
+    assert g.day == g.started == date(1897, 7, 20)       # #38: the Excelsior and Portland
+    g.diary[0].day = "1897-08-02"                          # a game saved before #38
+    assert g.started == date(1897, 8, 2)
+
+
 def test_bad_save_files_are_ignored(tmp_path):
     p = tmp_path / "s.json"
     assert state.load(p) is None

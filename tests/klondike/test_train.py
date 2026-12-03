@@ -101,6 +101,15 @@ def test_the_window_shows_different_sights_and_the_weather():
     assert train.window(winter, random.Random(1)) is None
 
 
+def test_the_wheat_is_green_in_july_and_cut_in_august():
+    g = game()
+    assert g.day.month == 7
+    assert train.sight_text(g, "wheat") == train.GREEN_WHEAT
+    g.day = date(1897, 8, 20)
+    assert "cutting" in train.sight_text(g, "wheat")
+    assert train.sight_text(g, "sod") == train.SIGHTS["sod"]
+
+
 def test_nothing_happens_on_other_train_legs():
     g = game()
     g.place, g.leg, g.km_done = None, ("calgary", "ashcroft"), 0.0

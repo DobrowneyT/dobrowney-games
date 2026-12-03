@@ -101,7 +101,9 @@ kidgames test klondike             # try it as the admin
 
 ## Klondike Bound: state (2026-11-29)
 
-Playable start to finish: six routes from Winnipeg to Dawson (Skagway/White Pass,
+Playable start to finish, starting in Winnipeg on 20 July 1897 (#38: the week the
+*Excelsior* and *Portland* brought the news; `world.START_DATE`; `Game.started` reads the
+diary's first page, so older saves that began on 2 August still count right): six routes from Winnipeg to Dawson (Skagway/White Pass,
 Dyea/Chilkoot, Stikine, Ashcroft Trail, Edmonton overland, Mackenzie), seasons and ice,
 relaying loads, the Mounties' year of food (summit trader), rapids choice, winter
 cabins, hunting/resting on the trail, 32 people with stories (6 real, kept to the
@@ -225,7 +227,6 @@ Ask these when the owner is around; don't guess.
 
 See the issues (milestone order): next game.
 Also ready (answers in each issue body), not yet placed in that order by the owner:
-#38 (start in July 1897),
 #40 downloads (Windows, macOS, .deb; built on a version tag), #43 portraits (make two
 looks, painted and pixel, for the owner to compare; search archives for a Métis woman
 and older faces).
