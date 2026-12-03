@@ -148,9 +148,12 @@ the Talk screen) and the quoted lines in pop-ups (`voices.LINES`), made with Pip
 (public-domain/CC0 voices only, `voices.ALLOWED`) by `tools/make_klondike_voices.py`;
 a test fails until changed words have new clips.
 Portraits (#4): old photographs (and one painting) in the map's sepia, for the 32 people,
-the cat man and 18 party faces (3 per gender and age group, chosen with < > on the names
-screen); `portraits.py`, `ui/pictures.py`, built by `tools/make_klondike_portraits.py` from
-`tools/klondike_portraits.json`. The owner may later give them a more game-like look.
+the cat man and 24 party faces (4 per gender and age group, `portraits.PER_SET`, chosen with
+< > on the names screen); `portraits.py`, `ui/pictures.py`, built by
+`tools/make_klondike_portraits.py` from `tools/klondike_portraits.json` (sources: download
+the Commons files named there). Marie Lavallée is an 1886 Topley Studio portrait of a Métis
+woman (LAC). Looks (#43): `--look sepia|painted|pixel` (`LOOK` = the game's, sepia for now)
+and `--compare DIR` (every look + compare.html); the owner is choosing.
 Variety (#39): each day's distance (±25% on foot and by boat), health (±2), meat per
 animal, boat building (8-12 days), portages, store prices (±10%, not Winnipeg) and Dawson
 wages vary; departures show "4 to 6 days"; all from the seeded rng.
@@ -232,10 +235,13 @@ Workflow labels (every open issue has exactly one):
 Topic labels: `game:klondike`, `launchpad`, `core`, `mini-game`, `new-game`, `feature`,
 `bug`, `art-sound`, `playtester`, `question`.
 
-## Waiting on the owner (`triage` issues, 2026-12-01)
+## Waiting on the owner (`triage` issues, 2026-12-03)
 
 Ask these when the owner is around; don't guess.
 
+- **#43 portrait look**: sepia (as now), painted (hand-tinted) or pixel? The owner has
+  the comparison page. When they pick: set `LOOK` in the tool, rebuild into
+  `assets/klondike/portraits/`, say how they were made in CREDITS.md, close #43.
 - **#18–#24 new games**: each needs a one-page design (`docs/<id>-design.md`: goal,
   what the kid learns, main screens, the first playable slice) agreed with the owner before
   code. Ask which game comes next.
@@ -243,7 +249,4 @@ Ask these when the owner is around; don't guess.
 ## Next tasks, in order
 
 See the issues (milestone order): next game.
-Also ready (answers in each issue body), not yet placed in that order by the owner:
-#43 portraits (make two
-looks, painted and pixel, for the owner to compare; search archives for a Métis woman
-and older faces).
+Nothing else is ready: #43 waits for the owner's pick of a look.

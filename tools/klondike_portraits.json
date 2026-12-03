@@ -64,6 +64,19 @@
   "licence": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:HITCHCOCK(1899)_p377_DAWSON,_A_SHIPMENT_OF_GOLD,_SEPTEMBER_14,_1898.jpg"
  },
+ "party/man-grown-up-4": {
+  "box": [
+   0.21,
+   0.12,
+   0.78,
+   0.6
+  ],
+  "by": "J. M. Elliott studio, Columbus, Ohio (Columbus Metropolitan Library)",
+  "date": "",
+  "file": "File:Unidentified man photograph - DPLA - 182340c1319b8f8c8f361fc6fbcdc393.jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Unidentified_man_photograph_-_DPLA_-_182340c1319b8f8c8f361fc6fbcdc393.jpg"
+ },
  "party/man-older-1": {
   "box": [
    0.0,
@@ -102,6 +115,19 @@
   "file": "File:Group photograph of the 23rd Sikh Pioneer Regiment posing with Sikh war veterans of the Indian Rebellion of 1857, circa late 19th century.jpg",
   "licence": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Group_photograph_of_the_23rd_Sikh_Pioneer_Regiment_posing_with_Sikh_war_veterans_of_the_Indian_Rebellion_of_1857,_circa_late_19th_century.jpg"
+ },
+ "party/man-older-4": {
+  "box": [
+   0.29,
+   0.17,
+   0.72,
+   0.5
+  ],
+  "by": "D. W. Bowdoin, Salem (Library of Congress)",
+  "date": "between 1860 and 1870",
+  "file": "File:Three-quarter-length portrait of an unidentified elderly African American man seated) - photographed by D. W. Bowdoin, Downing Block, Salem LCCN2010647810.jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Three-quarter-length_portrait_of_an_unidentified_elderly_African_American_man_seated)_-_photographed_by_D._W._Bowdoin,_Downing_Block,_Salem_LCCN2010647810.jpg"
  },
  "party/man-young-1": {
   "box": [
@@ -142,6 +168,19 @@
   "licence": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Unidentified_boy_photograph_-_DPLA_-_41f672a771e886762747a9f46b6f01ac_(page_1).jpg"
  },
+ "party/man-young-4": {
+  "box": [
+   0.21,
+   0.13,
+   0.79,
+   0.58
+  ],
+  "by": "Hardie & Schadee, Northampton, Mass. (Library of Congress)",
+  "date": "between 1870 and 1880",
+  "file": "File:Head-and-shoulders portrait of a young African American man facing front) - Hardie & Schadee, Northampton, Mass LCCN2010647833.jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Head-and-shoulders_portrait_of_a_young_African_American_man_facing_front)_-_Hardie_%26_Schadee,_Northampton,_Mass_LCCN2010647833.jpg"
+ },
  "party/woman-grown-up-1": {
   "box": [
    0.4534,
@@ -180,6 +219,19 @@
   "file": "File:PH119 Bx1 008 Frazier A. Boutelle photographs - DPLA - 05c6242c3540e7720fed9d491b6fdb0b.jpg",
   "licence": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:PH119_Bx1_008_Frazier_A._Boutelle_photographs_-_DPLA_-_05c6242c3540e7720fed9d491b6fdb0b.jpg"
+ },
+ "party/woman-grown-up-4": {
+  "box": [
+   0.235,
+   0.15,
+   0.749,
+   0.57
+  ],
+  "by": "Brouse and Rawe, Ingersoll, Ontario (Archives of Ontario)",
+  "date": "1890s",
+  "file": "File:Portrait of an unidentified woman, taken by Brouse and Rawe, Ingersoll, Ontario (I0027801).tiff",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Portrait_of_an_unidentified_woman,_taken_by_Brouse_and_Rawe,_Ingersoll,_Ontario_(I0027801).tiff"
  },
  "party/woman-older-1": {
   "box": [
@@ -220,6 +272,19 @@
   "licence": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Elderly_woman_sitting_in_a_chair_holding_a_book,_half-length_portrait,_facing_front_LCCN2004676297.tif"
  },
+ "party/woman-older-4": {
+  "box": [
+   0.2,
+   0.17,
+   0.714,
+   0.6
+  ],
+  "by": "Baker's Art Gallery, Columbus, Ohio (Columbus Metropolitan Library)",
+  "date": "circa 1890s",
+  "file": "File:An unidentified woman wearing a frill collar - DPLA - 87dee610d868157d2bb953f9058411de (page 1).jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:An_unidentified_woman_wearing_a_frill_collar_-_DPLA_-_87dee610d868157d2bb953f9058411de_(page_1).jpg"
+ },
  "party/woman-young-1": {
   "box": [
    0.3973,
@@ -258,6 +323,19 @@
   "file": "File:Portraits included with the Columbus Railway, Power & Light Company (CRP&L) collection, photographs - DPLA - 010a809f6fe26407da10dd8653e54d02.jpg",
   "licence": "No restrictions",
   "page": "https://commons.wikimedia.org/wiki/File:Portraits_included_with_the_Columbus_Railway,_Power_%26_Light_Company_(CRP%26L)_collection,_photographs_-_DPLA_-_010a809f6fe26407da10dd8653e54d02.jpg"
+ },
+ "party/woman-young-4": {
+  "box": [
+   0.26,
+   0.2,
+   0.74,
+   0.56
+  ],
+  "by": "Unknown photographer (Library of Congress)",
+  "date": "1880",
+  "file": "File:Head-and-shoulders portrait of a young woman, facing left LCCN99615653.jpg",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Head-and-shoulders_portrait_of_a_young_woman,_facing_left_LCCN99615653.jpg"
  },
  "people/belinda": {
   "box": [
@@ -586,16 +664,16 @@
  },
  "people/scow": {
   "box": [
-   0.2795,
-   0.1,
-   0.4483,
-   0.2667
+   0.25,
+   0.27,
+   0.77,
+   0.7472
   ],
-  "by": "",
-  "date": "1911",
-  "file": "File:Beaver chief and family Peace River area Alberta NA-1440-8.jpg",
+  "by": "William James Topley, Topley Studio (Library and Archives Canada, e011156893; LAC's scan shared as CC BY 2.0)",
+  "date": "January 1886",
+  "file": "File:Unidentified Métis Woman - Femme métisse non identifiée (24501008215).jpg",
   "licence": "Public domain",
-  "page": "https://commons.wikimedia.org/wiki/File:Beaver_chief_and_family_Peace_River_area_Alberta_NA-1440-8.jpg"
+  "page": "https://commons.wikimedia.org/wiki/File:Unidentified_M%C3%A9tis_Woman_-_Femme_m%C3%A9tisse_non_identifi%C3%A9e_(24501008215).jpg"
  },
  "people/selkirk": {
   "box": [

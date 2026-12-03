@@ -66,3 +66,33 @@ def test_old_saves_without_pictures_still_load(tmp_path):
     for p in d["party"]:
         del p["portrait"]
     assert state.Game.from_json(json.dumps(d)).party[0].portrait == ""
+
+
+def test_four_faces_to_choose_from_in_every_set():
+    assert portraits.PER_SET == 4 and len(portraits.PARTY) == 24      # #43
+    assert portraits.step_in_set("party/man-older-4", 1) == "party/man-older-1"
+
+
+def test_marie_is_a_metis_woman_of_the_time():
+    data = json.loads((ROOT / "tools" / "klondike_portraits.json").read_text())
+    marie = data["people/scow"]
+    assert "Métis" in marie["file"] and marie["date"].endswith("1886")    # #43, Topley
+
+
+def test_the_build_tool_makes_every_look_the_same_size():
+    """tools/make_klondike_portraits.py (needs numpy and Pillow: skipped without them)."""
+    pytest.importorskip("numpy")
+    Image = pytest.importorskip("PIL.Image")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "make_portraits", ROOT / "tools" / "make_klondike_portraits.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    photo = Image.open(PICS / "people" / "steele.jpg").convert("RGB")
+    assert set(tool.LOOKS) == {"sepia", "painted", "pixel"} and tool.LOOK == "sepia"
+    looks = {k: f(photo, "people/steele") for k, f in tool.LOOKS.items()}
+    for img in looks.values():
+        assert img.size == tool.SIZE and img.mode == "RGB"
+    assert len(set(looks["pixel"].getdata())) <= len(tool.PALETTE)      # few colours
+    big = looks["pixel"].resize(tool.PIXEL, Image.NEAREST).resize(tool.SIZE, Image.NEAREST)
+    assert list(big.getdata()) == list(looks["pixel"].getdata())        # big square pixels

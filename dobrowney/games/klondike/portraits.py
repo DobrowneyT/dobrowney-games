@@ -11,7 +11,7 @@ from .people import PEOPLE
 
 GENDERS = ("woman", "man")
 AGES = ("young", "grown-up", "older")
-PER_SET = 3
+PER_SET = 4
 PARTY = [f"party/{g}-{a}-{n}" for g in GENDERS for a in AGES for n in range(1, PER_SET + 1)]
 EXTRA = {"cat_seller": "extra/cat_seller", "conman": "extra/conman"}
 SPEAKERS = {"mountie": "people/mountie_wp", **EXTRA}
