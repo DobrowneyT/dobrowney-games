@@ -336,9 +336,12 @@ def test_wages_start_a_season_of_jobs():
     assert not g.over and g.work["week"] == 1 and msgs[0].title == "Work for wages"
 
 
-def test_selling_food_in_the_hungry_winter():
-    g, _ = dawson("business", food=1000)
-    assert g.supplies["food"] == 0 and g.money > world.START_MONEY + 1000
+def test_a_business_starts_with_a_choice_of_five():
+    g, msgs = dawson("business", food=1000)
+    assert g.pending == "business" and len(msgs[0].choices) == 6
+    msgs = engine.choose(g, "store", rng())
+    assert g.shop["kind"] == "store" and g.shop["stock"] > 0 and g.supplies["food"] < 1000
+    assert msgs[0].title == "Open for business!"
 
 
 def test_mining_needs_tools():

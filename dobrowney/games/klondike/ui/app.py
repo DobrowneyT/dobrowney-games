@@ -6,13 +6,14 @@ from pathlib import Path
 
 import pygame
 
-from .. import cutscenes, engine, goldfields, sounds, state, train, wages
+from .. import business, cutscenes, engine, goldfields, sounds, state, train, wages
 from ..engine import Message
 from . import pictures, screens
 from .cutscene import CutsceneScreen
 from .goldfields import GoldfieldsScreen
 from .grave import GravePopup
 from .wages import WagesScreen
+from .business import BusinessScreen
 from dobrowney.core import audio
 from dobrowney.core import settings_screen
 from dobrowney.core import widgets as w
@@ -145,6 +146,8 @@ class App:
             self.set_screen(GoldfieldsScreen(self))      # "Work a gold claim": to the creeks
         elif wages.active(self.game) and not isinstance(self.screen, WagesScreen):
             self.set_screen(WagesScreen(self))           # "Work for wages": the pay book
+        elif business.active(self.game) and not isinstance(self.screen, BusinessScreen):
+            self.set_screen(BusinessScreen(self))        # "Open a business": the shop
         self.screen.layout()
         self.check_over()
 
@@ -182,6 +185,8 @@ class App:
             return GoldfieldsScreen(self)
         if wages.active(self.game):
             return WagesScreen(self)
+        if business.active(self.game):
+            return BusinessScreen(self)
         return screens.JourneyScreen(self)
 
     def resume_pending(self) -> None:
@@ -196,6 +201,7 @@ class App:
                                 ("home", "Give up and go home")],
                    "frozen": [("camp", "Build a cabin")],
                    "dawson": engine.dawson_choices(g),
+                   "business": business.choices(g),
                    "kitten": [("yes", "Buy a kitten ($5)"), ("no", "No, thank you")],
                    "claim_offer": [("keep", "Keep the claim"),
                                    ("sell", f"Sell it for ${(g.mine or {}).get('offer', 0):,}")]}

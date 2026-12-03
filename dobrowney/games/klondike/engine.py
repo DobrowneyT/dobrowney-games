@@ -13,7 +13,7 @@ from datetime import timedelta
 
 from dobrowney.core import fishing, hunting, rapids
 
-from . import events, goldfields, portraits, professions, train, voices, wages, world
+from . import business, events, goldfields, portraits, professions, train, voices, wages, world
 from .people import PEOPLE, people_at
 from .state import FOOD_PER_DAY, Game, Grave, Person
 
@@ -28,9 +28,7 @@ TELEGRAPH_PRICE = 5
 SUMMIT_FOOD_PRICE = 0.30     # a trader at the summit sells food, dearly
 KITTEN_PRICE = 5
 SCURVY_AFTER = 100           # days without fresh food
-DAWSON_SEASON_DAYS = 100
 WAGE_PER_DAY = 8.0
-LIVING_COST_PER_DAY = 2.0
 
 
 @dataclass
@@ -442,10 +440,10 @@ def check_over(g: Game) -> None:
     if not g.living:
         g.over = "lost"
         g.ending = ("Everyone in the party has died. Life on the gold creeks was too hard."
-                    if g.mine or g.work else
+                    if g.mine or g.work or g.shop else
                     "Everyone in the party has died. The trail to the Klondike was too hard.")
         g.write(g.ending)
-    elif g.day > world.latest_date() and not (g.mine or g.work):   # (in Dawson: no hurry)
+    elif g.day > world.latest_date() and not (g.mine or g.work or g.shop):   # (in Dawson)
         g.over = "lost"
         g.ending = ("Another winter is coming, and we still haven't reached Dawson. The "
                     "gold rush is over: we'll go home with our stories instead.")
@@ -897,6 +895,8 @@ def choose(g: Game, choice: str, rng: random.Random) -> list[Message]:
         return winter_camp(g, rng)
     if kind == "dawson":
         return finish(g, choice, rng)
+    if kind == "business":
+        return _business_kind(g, choice)
     if kind == "claim_offer":
         return mine_messages(g, goldfields.answer_offer(g, choice, rng))
     if kind in train.CHOICES:
@@ -1026,7 +1026,7 @@ def dawson_intro(g: Game) -> str:
 def dawson_choices(g: Game) -> list[tuple[str, str]]:
     mine = "Work a gold claim" + ("" if g.supplies["tools"] else " (you need tools)")
     return [("mine", mine), ("wages", "Work for wages on someone else's claim"),
-            ("business", "Sell your extra food and open a business")]
+            ("business", "Open a business: a bakery, laundry, store, roadhouse or newspaper")]
 
 
 def finish(g: Game, plan: str, rng: random.Random) -> list[Message]:
@@ -1041,27 +1041,49 @@ def finish(g: Game, plan: str, rng: random.Random) -> list[Message]:
     if plan == "wages":
         wages.start(g)
         return [Message("Work for wages", WAGES_INTRO)]
-    workers = [p for p in g.living if p.health >= 30] or g.living[:1]
-    # more (and healthier) hands get more done; a usual party of 3 in good health is 1
-    strength = sum(p.health for p in workers) / (100 * world.PARTY_SIZE)
-    food_money = round(g.supplies["food"] * dawson_food_price(g), 2)
-    g.supplies["food"] = 0
-    shop = rng.randint(500, 3000) * max(strength, 0.3)
-    if professions.has(g, "shopkeeper"):
-        shop *= 1.3
-    g.money += food_money + shop
-    text = (f"You sold your extra food for ${food_money:,.0f} and opened a "
-            f"bakery that earned ${shop:,.0f}. Selling to miners pays!")
-    cost = LIVING_COST_PER_DAY * DAWSON_SEASON_DAYS * len(g.living)
-    g.money = round(g.money - min(cost, g.money), 2)
-    g.day += timedelta(days=DAWSON_SEASON_DAYS)
-    g.over = "won"
-    s = score(g)
-    g.ending = f"{text} {s['title']}"
-    g.write(text)
-    if g.flag("kitten"):
-        g.write("Someone offered us an ounce of gold for our kitten. No way!")
-    return [Message("Your summer in the Klondike", g.ending)]
+    if plan == "business":
+        g.pending = "business"
+        return [Message("Open a business", BUSINESS_INTRO, business.choices(g))]
+    raise Refused("Choose a way to strike it rich.")
+
+
+BUSINESS_INTRO = ("Miners have gold dust and nothing to spend it on but food, washing and "
+                  f"news! Pick a business to run for {business.SEASON_WEEKS} weeks. Each week "
+                  "you set your prices and buy stock. Charge too much and customers go "
+                  "elsewhere; charge too little and you'll be busy but poor.")
+
+
+def _business_kind(g: Game, choice: str) -> list[Message]:
+    if choice == "back":
+        g.pending = "dawson"
+        return [Message("Dawson City", dawson_intro(g), dawson_choices(g))]
+    report = business.start(g, choice)
+    return [Message(report.title, report.text)]
+
+
+def business_week(g: Game, action: str, rng: random.Random,
+                  serve: float | None = None) -> list[Message]:
+    """A week of the business: "open" (`serve`: the busy hour's score) or "rest"."""
+    try:
+        reports = business.week(g, action, rng, serve)
+    except business.Refused as err:
+        raise Refused(str(err))
+    return mine_messages(g, reports)
+
+
+def business_give_up(g: Game) -> list[Message]:
+    try:
+        r = business.give_up(g)
+    except business.Refused as err:
+        raise Refused(str(err))
+    return [Message(r.title, r.text)]
+
+
+def business_buy(g: Game) -> list[Message]:
+    try:
+        return [Message("Stock", business.buy(g))]
+    except business.Refused as err:
+        raise Refused(str(err))
 
 
 WAGES_INTRO = (f"There's plenty of work in Dawson. For {wages.SEASON_WEEKS} weeks, pick a job "

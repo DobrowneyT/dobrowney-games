@@ -73,6 +73,7 @@ class Game:
     mine: dict = field(default_factory=dict)              # the gold claim (goldfields.py)
     guide: dict = field(default_factory=dict)             # the guidebook quiz (train.py)
     work: dict = field(default_factory=dict)              # working for wages (wages.py)
+    shop: dict = field(default_factory=dict)              # running a business (business.py)
     gold: float = 0.0                                     # dollars' worth
     pending: str | None = None     # a decision the player must make first
     weather: str = ""              # today's: "clear", "rain", "snow" (for the travel scene)

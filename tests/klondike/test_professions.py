@@ -156,11 +156,13 @@ def test_prospector_tests_truer_and_washes_more():
 
 
 def test_shopkeeper_business_earns_more_and_reporter_stories_count_more():
-    def business(job):
+    from dobrowney.games.klondike import business as biz
+
+    def customers(job):
         g = at(party(job, ""), "dawson", date(1898, 8, 1))
-        engine.finish(g, "business", rng(5))
-        return g.money - professions.savings(job, "grown-up")
-    assert business("shopkeeper") > business("")
+        biz.start(g, "laundry")
+        return biz.customers(g, rng(5))
+    assert customers("shopkeeper") == pytest.approx(customers("") * biz.SHOPKEEPER, abs=1)
     g, r = party("", ""), party("reporter", "")
     for x in (g, r):
         x.stories = ["clerk", "rancher"]

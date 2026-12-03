@@ -21,6 +21,11 @@ HUNGER_PER_DAY = 2
 RENT_EACH = 15                  # dollars a week for a bunk in a crowded cabin in town
 
 
+def dollars(v: float) -> str:
+    """Money for the account books: $1,234 or -$56."""
+    return f"-${-v:,.0f}" if v < -0.5 else f"${v:,.0f}"
+
+
 class Refused(Exception):
     """Not allowed now; str() says why."""
 

@@ -69,7 +69,7 @@ flowchart TD
     DC --> END{"How do you get rich?"}
     END --> G1["Stake or buy a claim<br/>and mine for gold"]
     END --> G2["Work for wages: 12 weeks<br/>shovel, firewood, freight, cabins<br/>(Dawson's bills come out of the pay)"]
-    END --> G3["Open a business:<br/>sell goods, bake, do laundry"]
+    END --> G3["Open a business: 12 weeks<br/>bakery, laundry, store, roadhouse, newspaper<br/>(set prices, buy stock, the busy hour)"]
     G1 --> SCORE["The end: score =<br/>gold + money + party health<br/>+ stories collected"]
     G2 --> SCORE
     G3 --> SCORE
@@ -142,12 +142,46 @@ full, neat stack pays up to 40% more, a gappy one less. The quick way is an ordi
 week. Things happen: a sore back, half pay when a claim runs out of gold, a bonus from a
 steamboat captain, food prices up or down.
 
-A week in town (on wages, or "go to town" on a claim) shows one of Dawson's sights
+A week in town (on wages, "go to town" on a claim, or a business's week off) shows one of Dawson's sights
 (`dawson.py`): Swiftwater Bill buying every egg in town, the cat man, the first steamboat,
 the post office line, the Mounties' woodpile, the mud on Front Street.
 
 Balance (`autoplay.wages_step`): wages are steady (every game pays something, in a narrow
 range) and below a careful miner (`tests/klondike/test_wages.py`).
+
+## Running a business in Dawson
+
+"Open a business" offers five (`business.py`, `ui/business.py`), each set up for a price
+(the bank lends what the party is short, with 10% interest, paid back from the takings):
+
+- **Bakery**: bread from flour (the party's extra food becomes the first flour; more is
+  bought at Dawson's price). Sells fast when food is scarce.
+- **Laundry**: washing for miners: no stock, steady money.
+- **General store**: goods bought from a steamboat (only on weeks a boat is in) and sold in
+  town. Big profits when food is scarce, a crash when the boats bring plenty; when the river
+  freezes no boats come, so the goods must last.
+- **Roadhouse**: meals for miners (like Belinda Mulrooney's): food and $30 of wood a week.
+- **Newspaper**: copies of the news: every story the party collected on the way makes it
+  sell better, and a reporter most of all.
+
+Each week of the 12: set the price (- and +, beside what most places charge), buy stock,
+then open (the quick way, or serving the **busy hour** yourself: customers come to the
+counter wanting things, and you click the right one before they give up,
+`core/serving.py`, `core/serve_scene.py`, a look for each business), close for a week to
+rest (and see a Dawson sight), or close the business for good and work for wages for the
+weeks left. Customers fall with the square of the price (twice the price, a quarter of the
+customers); sales are the fewest of customers, what the party can make or serve, and the
+stock. The week's news says what to do: people went away (charge more), things didn't sell
+(the price may be too high), or the stock ran out. A season's market number moves food
+prices (steamboats down, late boats up); fires spoil stock, and stampedes empty the town
+(but sell newspapers). The shopkeeper brings 25% more customers. The account book shows each
+week's takings, costs and what was kept.
+
+Balance (`autoplay.business_step`, `tests/klondike/test_business.py`): the careful
+shopkeeper (prices from last week's customers, stock kept up, a store's goods rationed
+when the boats stop) beats wages and beats a careless one (double prices, no new stock).
+The food businesses boom in the hungry winter of 1897-98 and are a fair living after the
+boats come; the store is the riskiest.
 
 ## Easter eggs (all from real gold-rush tales)
 

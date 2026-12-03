@@ -9,7 +9,7 @@ import random
 import sys
 from dataclasses import dataclass
 
-from . import engine, goldfields, professions, state, wages, world
+from . import business, engine, goldfields, professions, state, wages, world
 from .state import Game, new_game
 
 RAILWAY = ["brandon", "regina", "medicine_hat", "calgary"]     # every route starts by train
@@ -65,7 +65,8 @@ def outfit_for(route: str, party: int) -> dict:
 
 def play(route: str, seed: int, plan: str = "wages", packers: bool = True,
          outfit: dict | None = None, max_steps: int = 5000, party: int = 3,
-         prospect: int = 12, jobs: list[str] | None = None) -> Game:
+         prospect: int = 12, jobs: list[str] | None = None, shop: str = "bakery",
+         careless: bool = False) -> Game:
     rng = random.Random(seed)
     g = new_game(NAMES[:party], details=[{"profession": j} for j in jobs] if jobs else None)
     engine.checkout(g, outfit or outfit_for(route, party))
@@ -77,7 +78,8 @@ def play(route: str, seed: int, plan: str = "wages", packers: bool = True,
             answer = {"rapids": "portage", "mounties": "buy" if any(
                 c == "buy" for c, _ in _last_choices(g)) else "back", "frozen": "camp",
                       "dawson": plan, "kitten": "yes", "claim_offer": "keep",
-                      "conman": "no", "guide": "good"}[g.pending]
+                      "conman": "no", "guide": "good",
+                      "business": shop}[g.pending]
             engine.choose(g, answer, rng)
             continue
         if goldfields.active(g):
@@ -85,6 +87,9 @@ def play(route: str, seed: int, plan: str = "wages", packers: bool = True,
             continue
         if wages.active(g):
             wages_step(g, rng)
+            continue
+        if business.active(g):
+            business_step(g, rng, careless)
             continue
         weak = any(p.health < 40 or p.sick for p in g.living)
         acts = {a.key: a for a in engine.actions(g)}
@@ -188,6 +193,41 @@ def wages_step(g: Game, rng: random.Random) -> None:
     else:
         job = "wood" if can("wood") else "freight"
     engine.wage_week(g, job, rng)
+
+
+def business_step(g: Game, rng: random.Random, careless: bool = False) -> None:
+    """The careful shopkeeper: rest when anyone is tired; keep stock for two weeks' sales
+    (a store buys from the boats); set the price from last week's customers. The careless
+    one charges double and never buys more."""
+    s, k = g.shop, business.kind(g)
+    if careless:
+        business.set_price(g, business.fair_price(g) * 2)
+        engine.business_week(g, "open" if not business.can_open(g) else "rest", rng)
+        return
+    if any(p.health < 50 for p in g.living) or business.workers(g) == 0:
+        engine.business_week(g, "rest", rng)
+        return
+    # the price: work out how many would come at the usual price (from last week), and
+    # charge what brings just as many as we can serve, or, if no more stock can be had (a
+    # store when the boats stop), just enough for the stock to last the season
+    fair = business.fair_price(g)
+    last = s["book"][-1] if s["book"] else None
+    if last and last["wanted"]:
+        at_fair = last["wanted"] * (last.get("price", s["price"]) / fair) ** business.ELASTICITY
+    else:
+        at_fair = k.demand * (business.SHOPKEEPER if professions.has(g, "shopkeeper") else 1)
+    target = business.capacity(g)
+    if k.key == "store" and not business.boats_till_the_end(g):
+        target = min(target, business.in_stock(g) / (business.SEASON_WEEKS - s["week"] + 1))
+    business.set_price(g, fair * min(3.0, max(0.7, (at_fair / max(1.0, target)) ** 0.5)))
+    want = 2 * business.capacity(g) if k.key != "store" else 3 * k.demand
+    while k.stock and business.in_stock(g) < want and not business.can_buy(g) \
+            and g.money - business.lot_price(g) > (150 if business.in_stock(g) else 0):
+        engine.business_buy(g)
+    if business.can_open(g):                       # nothing to sell, and no way to get any
+        engine.business_give_up(g)
+        return
+    engine.business_week(g, "open", rng)
 
 
 def _last_choices(g: Game) -> list[tuple[str, str]]:

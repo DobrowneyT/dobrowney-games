@@ -55,7 +55,8 @@ dobrowney/core/             shared: widgets.py (colours, fonts, Button, TextFiel
                             scroll for ever, rain/snow, day and night), panning.py +
                             pan_scene.py (panning for gold: swirl the pan with the mouse),
                             rapids.py + rapids_scene.py (steering a boat down rapids),
-                            woodpile.py + stack_scene.py (stacking firewood against the clock)
+                            woodpile.py + stack_scene.py (stacking firewood against the clock),
+                            serving.py + serve_scene.py (the busy hour: serving customers)
 dobrowney/launchpad/app.py  the picker; runs each game as its own process (music, "New!"
                             badges, remembers the last game: launchpad/state.json)
 dobrowney/launchpad/updates.py  offers new versions via kidgames' files in
@@ -180,6 +181,14 @@ screen. Firewood can be stacked yourself (`core/woodpile.py` rules, `core/stack_
 `dawson.py` holds what the Dawson paths share (Report, Refused, health, the bill, the town
 sights: Swiftwater Bill's eggs, the cat man, ...; also on the claim's town weeks).
 `autoplay.wages_step` plays it; wages stay steady and below a careful miner.
+Business (#37): "Open a business" offers a bakery, laundry, general store, roadhouse or
+newspaper (`business.py`, `ui/business.py`), 12 weeks: set the price, buy stock (a store only
+from steamboats), open (or serve the busy hour yourself: `core/serving.py` rules,
+`core/serve_scene.py`, five looks), close a week, or close for good and work for wages.
+Customers fall with the square of the price; the week's news says sold out / too dear / out
+of stock. The bank lends what's short to set up. `autoplay.business_step` (careful) beats
+wages and a careless one (`tests/klondike/test_business.py`). All three Dawson paths are
+playable (#13 done).
 The party is 2 to 5 travellers (#16); starting money is $150 + $350 each
 (`world.start_money`), and the autoplayer (`autoplay.py 100 PARTY`) wins every route at every size. `autoplay.py` plays every route; a careful robot
 wins all of them with arrival dates close to history.
@@ -216,7 +225,7 @@ Ask these when the owner is around; don't guess.
 
 See the issues (milestone order): next game.
 Also ready (answers in each issue body), not yet placed in that order by the owner:
-#38 (start in July 1897), #37 business in Dawson (#13 closes with it),
+#38 (start in July 1897),
 #40 downloads (Windows, macOS, .deb; built on a version tag), #43 portraits (make two
 looks, painted and pixel, for the owner to compare; search archives for a Métis woman
 and older faces).

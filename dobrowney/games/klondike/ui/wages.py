@@ -10,7 +10,7 @@ import random
 import pygame
 
 from .. import engine, sounds, wages
-from ..dawson import RENT_EACH, food_day
+from ..dawson import RENT_EACH, dollars, food_day
 from .screens import H, W, Screen
 from dobrowney.core import widgets as w
 from dobrowney.core.stack_scene import StackScene
@@ -21,8 +21,9 @@ STREET_H = 190
 THUNK = sounds.THUNK
 
 
-def front_street(size: tuple[int, int]) -> pygame.Surface:
-    """Dawson's Front Street in 1898, drawn once: wooden stores, the hill, the river."""
+def front_street(size: tuple[int, int], own: str = "") -> pygame.Surface:
+    """Dawson's Front Street in 1898, drawn once: wooden stores, the hill, the river.
+    `own`: the sign of the party's own business, painted gold on the fourth building."""
     s = pygame.Surface(size)
     wd, ht = size
     for y in range(ht):
@@ -35,6 +36,7 @@ def front_street(size: tuple[int, int]) -> pygame.Surface:
     x = 6
     signs = ["GENERAL STORE", "BAKERY", "HOTEL", "ASSAY OFFICE", "LAUNDRY", "OUTFITTERS",
              "POST OFFICE", "RESTAURANT"]
+    signs = [t for t in signs if t != own]
     i = 0
     while x < wd - 40:
         bw, bh = rng.randint(70, 110), rng.randint(70, 110)
@@ -42,8 +44,10 @@ def front_street(size: tuple[int, int]) -> pygame.Surface:
         top = ht - 34 - bh
         pygame.draw.rect(s, colour, (x, top, bw, bh))
         pygame.draw.rect(s, (90, 66, 44), (x, top, bw, bh), 2)
-        pygame.draw.rect(s, (238, 228, 200), (x + 6, top + 8, bw - 12, 16))    # the sign
-        sign = signs[i % len(signs)]
+        ours = own and i == 3
+        pygame.draw.rect(s, (250, 210, 110) if ours else (238, 228, 200),
+                         (x + 6, top + 8, bw - 12, 16))                        # the sign
+        sign = own if ours else signs[i % len(signs)]
         img = w.font(10, bold=True).render(sign, True, (70, 50, 36))
         if img.get_width() > bw - 16:                                       # too long: shorter
             img = w.font(10, bold=True).render(sign.split()[-1], True, (70, 50, 36))
@@ -151,10 +155,10 @@ class WagesScreen(Screen):
         book = g.work.get("book", [])
         for row in book[-wages.SEASON_WEEKS:]:
             kept = row["pay"] - row["bill"]
-            cells = [str(row["week"]), wages.JOBS[row["job"]].name, f"${row['pay']:,.0f}",
-                     f"${row['bill']:,.0f}", f"${kept:,.0f}"]
+            cells = [str(row["week"]), wages.JOBS[row["job"]].name, dollars(row["pay"]),
+                     dollars(row["bill"]), dollars(kept)]
             for (cx, _), cell in zip(cols, cells):
-                colour = w.BAD if cell.startswith("$-") else w.INK
+                colour = w.BAD if cell.startswith("-$") else w.INK
                 w.text(surf, cell, (cx, y), 16, colour)
             y += 22
         if not book:
@@ -164,10 +168,9 @@ class WagesScreen(Screen):
         y = r.bottom - 34
         pygame.draw.line(surf, w.EDGE, (r.x + 14, y - 6), (r.right - 14, y - 6), 2)
         kept = work["pay"] - work["bills"]
-        for (cx, _), cell in zip(cols, ["", "So far", f"${work['pay']:,.0f}",
-                                        f"${work['bills']:,.0f}", f"${kept:,.0f}"]):
-            w.text(surf, cell, (cx, y), 17, w.BAD if kept < 0 and cell.startswith("$-") else w.INK,
-                   bold=True)
+        for (cx, _), cell in zip(cols, ["", "So far", dollars(work["pay"]),
+                                        dollars(work["bills"]), dollars(kept)]):
+            w.text(surf, cell, (cx, y), 17, w.BAD if cell.startswith("-$") else w.INK, bold=True)
 
 
 class StackScreen(Screen):

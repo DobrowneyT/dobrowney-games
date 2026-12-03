@@ -681,6 +681,119 @@ def test_the_wage_screen_after_continuing_a_saved_game(app):
     assert app.popups[0].title == "Menu"
 
 
+# ---- running a business (#37) ------------------------------------------------------------------
+def to_business(app, kind, food=0, money=500.0):
+    from dobrowney.games.klondike import business as biz
+    from dobrowney.games.klondike.ui.business import BusinessScreen
+    start(app)
+    g = app.game
+    g.place, g.leg, g.visited = "dawson", None, ["winnipeg", "dawson"]
+    g.supplies.update(tools=1, food=food)
+    g.day, g.money = date(1898, 8, 1), money
+    g.pending = "dawson"
+    g.scenes = ["dawson"]
+    app.set_screen(screens.JourneyScreen(app))
+    app.show([engine_message("Dawson City!", engine.dawson_choices(g))])
+    click(app, "popup:2")                                # "Open a business"
+    assert app.popups[0].title == "Open a business"
+    click(app, f"popup:{list(biz.KINDS).index(kind)}")
+    assert isinstance(app.screen, BusinessScreen) and g.shop["kind"] == kind
+    assert app.popups[0].title == "Open for business!"
+    click(app, "popup:0")
+    return app.screen
+
+
+def test_run_a_bakery_for_a_season_by_clicking(app):
+    from dobrowney.games.klondike import business as biz
+    to_business(app, "bakery", food=600)
+    g = app.game
+    price = g.shop["price"]
+    click(app, "price+")
+    click(app, "price+")
+    assert g.shop["price"] == pytest.approx(price + 2 * biz.price_step(g))
+    click(app, "price-")
+    stock = g.shop["stock"]
+    click(app, "buy")
+    assert g.shop["stock"] == stock + biz.STOCK_LOT
+    click(app, "popup:0")
+    click(app, "open")
+    assert g.shop["week"] == 2 and app.popups[0].title.startswith("Week 1")
+    for _ in range(200):
+        if isinstance(app.screen, screens.EndScreen):
+            break
+        if app.popups:
+            click(app, choice_for(app))
+            continue
+        s = app.screen
+        if any(p.health < 50 for p in g.living):
+            click(app, "rest")
+        elif s.button("open").enabled:
+            click(app, "open")
+        else:
+            click(app, "buy")
+    assert isinstance(app.screen, screens.EndScreen) and g.over == "won"
+    assert "profit" in g.ending.lower() or "lost" in g.ending
+
+
+@pytest.mark.parametrize("kind", ["laundry", "store", "roadhouse", "newspaper"])
+def test_serve_the_busy_hour_yourself(app, kind):
+    from dobrowney.games.klondike.ui.business import BusinessScreen, ServeScreen
+    to_business(app, kind, food=600 if kind != "laundry" else 0)
+    g = app.game
+    click(app, "serve")
+    assert isinstance(app.screen, ServeScreen)
+    scene = app.screen.scene
+    for _ in range(30 * 62):                             # serve everyone, by the number keys
+        scene.step(1 / 30)
+        for c in list(scene.counter.customers):
+            if c.waited > 1.0:
+                n = [k for k, _ in scene.theme.goods].index(c.want)
+                app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1 + n, unicode=str(n + 1)))
+        if scene.counter.done:
+            break
+    app.screen.layout()
+    app.draw()
+    click(app, "serve:done")
+    assert isinstance(app.screen, BusinessScreen) and g.shop["week"] == 2
+    assert g.shop["book"][0]["sold"] > 0
+
+
+def test_close_the_business_and_work_for_wages(app):
+    to_business(app, "laundry")
+    click(app, "give_up")
+    assert app.popups[0].title == "Close the business?"
+    click(app, "popup:1")                                # no: keep it open
+    assert app.game.shop
+    click(app, "give_up")
+    click(app, "popup:0")
+    assert isinstance(app.screen, WagesScreen) and app.game.work["week"] == 1
+    assert app.popups[0].title == "Closed"
+
+
+def test_the_shop_after_continuing_a_saved_game(app):
+    from dobrowney.games.klondike.ui.business import BusinessScreen
+    to_business(app, "newspaper")
+    click(app, "open")
+    app.save()
+    app.to_title()
+    click(app, "continue")
+    assert isinstance(app.screen, BusinessScreen) and app.game.shop["week"] == 2
+    app.draw()
+
+
+def test_choosing_a_business_is_asked_again_after_loading(app):
+    start(app)
+    g = app.game
+    g.place, g.pending = "dawson", "business"
+    app.save()
+    app.to_title()
+    click(app, "continue")
+    while app.popups and app.popups[0].title == "Welcome back":
+        click(app, "popup:0")
+    labels = [b.label for b in app.popups[0].buttons]
+    assert labels[0].startswith("A bakery") and labels[-1] == "Choose something else"
+
+
 # ---- hunting yourself ---------------------------------------------------------------------
 def test_a_hunting_trip_by_clicking(app):
     from dobrowney.core.hunting import Animal, SPECIES
