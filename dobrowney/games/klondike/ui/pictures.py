@@ -4,6 +4,7 @@ from __future__ import annotations
 import pygame
 
 from dobrowney.core import assets
+from dobrowney.core import widgets as w
 
 _cache: dict[tuple[str, tuple[int, int]], pygame.Surface | None] = {}
 
@@ -32,3 +33,16 @@ def framed(surf: pygame.Surface, name: str, rect: pygame.Rect) -> None:
     else:
         pygame.draw.rect(surf, (226, 210, 178), rect)
     pygame.draw.rect(surf, (120, 92, 60), rect, 2)
+
+
+class Face(w.Button):
+    """A picture to click: drawn in its frame, outlined when the mouse is on it or it is
+    the chosen one."""
+    def __init__(self, rect, pic: str, on_click, key: str = ""):
+        super().__init__(rect, "", on_click, key=key)
+        self.pic = pic
+
+    def draw(self, surf: pygame.Surface, mouse: tuple[int, int]) -> None:
+        framed(surf, self.pic, self.rect)
+        if self.selected or self.rect.collidepoint(mouse):
+            pygame.draw.rect(surf, w.ACCENT, self.rect.inflate(6, 6), 3 if self.selected else 2)

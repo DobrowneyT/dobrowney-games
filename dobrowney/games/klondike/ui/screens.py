@@ -96,6 +96,57 @@ OPENING = ("Big news in the newspapers! Two ships have just sailed in from the f
            "the Yukon. First, buy your outfit at the store. Then take the train west.")
 
 
+class FacePicker:
+    """Choosing a traveller's face (#43): the four faces of their gender and age side by
+    side at full size (no scaling). Clicking one chooses it; Esc or "Keep this one" closes."""
+    SIZE = (160, 200)
+
+    def __init__(self, screen: "NamesScreen", i: int):
+        self.screen, self.i = screen, i
+        gender, age, _ = portraits.parts(screen.pics[i])
+        name = screen.fields[i].value.strip() or f"traveller {i + 1}"
+        self.title = f"Choose a face for {name}"
+        self.kind = f"{professions.AGE_NAMES[age]} {professions.GENDER_NAMES[gender].lower()}"
+        fw, fh = self.SIZE
+        gap = 28
+        width = portraits.PER_SET * fw + (portraits.PER_SET - 1) * gap + 80
+        self.rect = pygame.Rect(W // 2 - width // 2, H // 2 - 200, width, 400)
+        x0, y = self.rect.x + 40, self.rect.y + 96
+        self.buttons: list[w.Button] = []
+        for n in range(1, portraits.PER_SET + 1):
+            pic = portraits.in_set(gender, age, n)
+            face = pictures.Face((x0 + (n - 1) * (fw + gap), y, fw, fh), pic,
+                                 lambda pic=pic: self.choose(pic), key=f"face:{n}")
+            face.selected = pic == screen.pics[i]
+            self.buttons.append(face)
+        self.buttons.append(w.Button((self.rect.centerx - 110, self.rect.bottom - 66, 220, 46),
+                                     "Keep this one", self.close, key="face:keep"))
+
+    def choose(self, pic: str) -> None:
+        self.screen.pics[self.i] = pic
+        self.close()
+
+    def close(self) -> None:
+        self.screen.app.close_popup()
+        self.screen.layout()
+
+    def event(self, e) -> bool:
+        if e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
+            self.close()
+            return True
+        return False
+
+    def draw(self, surf):
+        shade = pygame.Surface((W, H), pygame.SRCALPHA)
+        shade.fill((40, 30, 20, 110))
+        surf.blit(shade, (0, 0))
+        w.panel(surf, self.rect, (250, 242, 220))
+        w.text(surf, self.title, (self.rect.centerx, self.rect.y + 20), 28, w.ACCENT,
+               bold=True, center=True)
+        w.text(surf, f"{self.kind}: click the one you like.", (self.rect.centerx,
+               self.rect.y + 60), 18, w.MUTED, center=True)
+
+
 class NamesScreen(Screen):
     """Who is going: 2 to 5 travellers (3 to start with). Each gets a card: picture, name,
     profession (a perk for the party), age, gender and hometown."""
@@ -190,6 +241,9 @@ class NamesScreen(Screen):
             def col(name, label, fn, key, size=16):
                 x, wd = self.COLS[name]
                 self.buttons.append(w.Button((x, fy, wd, 44), label, fn, size=size, key=key))
+            x, wd = self.COLS["pic"]
+            self.buttons.append(pictures.Face((x, fy - 4, wd, 52), self.pics[i],
+                                              lambda i=i: self.faces(i), key=f"pic:{i}"))
             for name, by in (("pic<", -1), ("pic>", 1)):
                 x, wd = self.COLS[name]
                 self.buttons.append(w.Button((x, fy + 6, wd, 32), name[-1],
@@ -205,6 +259,11 @@ class NamesScreen(Screen):
 
     def repic(self, i, by):
         self.pics[i] = portraits.step_in_set(self.pics[i], by)
+        self.layout()
+
+    def faces(self, i: int):
+        """The picture, bigger: all the faces to choose from."""
+        self.app.push(FacePicker(self, i))
 
     def start(self):
         self.app.game = new_game([f.value for f in self.fields], self.pics,
@@ -232,8 +291,8 @@ class NamesScreen(Screen):
         background(surf)
         w.text(surf, "Who is going to the Klondike?", (W // 2, 36), 34, bold=True, center=True)
         w.text(surf, f"{world.MIN_PARTY} to {world.MAX_PARTY} travellers. The first one is you, "
-               "the diary keeper. Click a box to change it.", (W // 2, 88), 19, w.MUTED,
-               center=True)
+               "the diary keeper. Click a box to change it, or a face to see it bigger.",
+               (W // 2, 88), 19, w.MUTED, center=True)
         money = professions.start_money(self.details)
         w.text(surf, f"You start with ${money:,.0f}: everyone brings their savings (a banker "
                "brings a lot more).", (W // 2, 118), 17, w.GOOD, center=True)
@@ -243,8 +302,6 @@ class NamesScreen(Screen):
                 w.text(surf, label, (self.COLS[name][0] + 4, self.FIELD_Y - 26), 15, w.MUTED)
         for i, f in enumerate(self.fields):
             w.text(surf, f"{i + 1}.", (12, f.rect.y + 10), 20)
-            x, wd = self.COLS["pic"]
-            pictures.framed(surf, self.pics[i], pygame.Rect(x, f.rect.y - 4, wd, 52))
             f.draw(surf)
         perks = []
         for d in self.details:

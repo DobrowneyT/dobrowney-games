@@ -149,11 +149,11 @@ the Talk screen) and the quoted lines in pop-ups (`voices.LINES`), made with Pip
 a test fails until changed words have new clips.
 Portraits (#4): old photographs (and one painting) in the map's sepia, for the 32 people,
 the cat man and 24 party faces (4 per gender and age group, `portraits.PER_SET`, chosen with
-< > on the names screen); `portraits.py`, `ui/pictures.py`, built by
+< > on the names screen, or by clicking the face: `FacePicker` shows the set at full size); `portraits.py`, `ui/pictures.py`, built by
 `tools/make_klondike_portraits.py` from `tools/klondike_portraits.json` (sources: download
 the Commons files named there). Marie Lavallée is an 1886 Topley Studio portrait of a Métis
-woman (LAC). Looks (#43): `--look sepia|painted|pixel` (`LOOK` = the game's, sepia for now)
-and `--compare DIR` (every look + compare.html); the owner is choosing.
+woman (LAC). Looks (#43): `--look sepia|painted|pixel` and `--compare DIR` (every look +
+compare.html); the owner chose sepia (`LOOK`; pixel was "too pixely"), the others stay in the tool.
 Variety (#39): each day's distance (±25% on foot and by boat), health (±2), meat per
 animal, boat building (8-12 days), portages, store prices (±10%, not Winnipeg) and Dawson
 wages vary; departures show "4 to 6 days"; all from the seeded rng.
@@ -239,14 +239,10 @@ Topic labels: `game:klondike`, `launchpad`, `core`, `mini-game`, `new-game`, `fe
 
 Ask these when the owner is around; don't guess.
 
-- **#43 portrait look**: sepia (as now), painted (hand-tinted) or pixel? The owner has
-  the comparison page. When they pick: set `LOOK` in the tool, rebuild into
-  `assets/klondike/portraits/`, say how they were made in CREDITS.md, close #43.
 - **#18–#24 new games**: each needs a one-page design (`docs/<id>-design.md`: goal,
   what the kid learns, main screens, the first playable slice) agreed with the owner before
   code. Ask which game comes next.
 
 ## Next tasks, in order
 
-See the issues (milestone order): next game.
-Nothing else is ready: #43 waits for the owner's pick of a look.
+See the issues (milestone order): next game. Nothing else is ready.
