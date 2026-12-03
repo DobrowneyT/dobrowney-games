@@ -23,7 +23,7 @@ numbers (prices, speeds, chances) are simplified for play.
 
 Every sound is cut, mixed and levelled from the recordings below by
 `tools/make_klondike_sounds.py` (which also says how to get the recordings). That
-script also makes the water splashes and the steam hiss itself from noise ("made
+script also makes the water splashes, the steam hiss and the log's thunk itself from noise ("made
 here", same licence as the games). All the recordings are CC0 or public domain.
 
 | File | Made from |
@@ -45,6 +45,7 @@ here", same licence as the games). All the recordings are CC0 or public domain.
 | `shot.ogg` | Made here (the hunting mini-game's rifle, far off) |
 | `splash.ogg` | Made here (a lure or a fish landing in the water) |
 | `reel.ogg` | Made here (a fishing reel's ratchet, a loop) |
+| `thunk.ogg` | Made here (a log laid on the woodpile) |
 
 | | Recording | By | Licence |
 | --- | --- | --- | --- |

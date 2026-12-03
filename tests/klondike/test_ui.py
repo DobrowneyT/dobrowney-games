@@ -12,6 +12,7 @@ from dobrowney.games.klondike import autoplay, engine, state, voices  # noqa: E4
 from dobrowney.games.klondike.ui import screens  # noqa: E402
 from dobrowney.games.klondike.ui.app import App  # noqa: E402
 from dobrowney.games.klondike.ui.cutscene import CutsceneScreen  # noqa: E402
+from dobrowney.games.klondike.ui.wages import StackScreen, WagesScreen  # noqa: E402
 
 
 @pytest.fixture
@@ -105,6 +106,9 @@ def test_a_whole_game_by_clicking(app, route):
             continue
         if app.popups:
             click(app, choice_for(app))
+            continue
+        if isinstance(app.screen, WagesScreen):      # "Work for wages": a job each week
+            click(app, "rest" if any(p.health < 50 for p in g.living) else "shovel")
             continue
         keys = {b.key: b for b in app.screen.buttons}
         if g.leg:
@@ -601,6 +605,80 @@ def test_the_creeks_after_continuing_a_saved_game(app, tmp_path):
     click(app, "continue")
     assert isinstance(app.screen, GoldfieldsScreen)
     app.draw()
+
+
+# ---- working for wages (#36) ----------------------------------------------------------------
+def to_work(app, food=3000):
+    start(app)
+    g = app.game
+    g.place, g.leg, g.visited = "dawson", None, ["winnipeg", "dawson"]
+    g.supplies.update(tools=1, food=food)
+    g.day = date(1898, 7, 1)
+    g.pending = "dawson"
+    g.scenes = ["dawson"]
+    app.set_screen(screens.JourneyScreen(app))
+    app.show([engine_message("Dawson City!", engine.dawson_choices(g))])
+    click(app, "popup:1")                                # "Work for wages"
+    assert isinstance(app.screen, WagesScreen) and g.work
+    assert app.popups[0].title == "Work for wages"
+    click(app, "popup:0")
+    return app.screen
+
+
+def test_work_a_season_for_wages_by_clicking(app):
+    to_work(app, food=200)
+    g = app.game
+    app.draw()
+    click(app, "shovel")
+    assert g.work["week"] == 2 and app.popups[0].title.startswith("Week 1")
+    while app.popups:
+        click(app, "popup:0")
+    assert app.screen.button("cabins").enabled and len(g.work["book"]) == 1
+    for job in ["freight", "town", "cabins", "rest", "wood"] + ["shovel"] * 6:
+        if isinstance(app.screen, screens.EndScreen):
+            break
+        while app.popups:
+            click(app, choice_for(app))
+        click(app, job if app.screen.button(job).enabled else "rest")
+    while app.popups:
+        click(app, "popup:0")
+    assert isinstance(app.screen, screens.EndScreen) and g.over == "won"
+    assert "take home" in g.ending and len(g.work["book"]) == 12
+    assert g.work["food"] > 0                            # their own food ran out: they bought it
+
+
+def test_stack_the_firewood_yourself(app):
+    to_work(app)
+    g = app.game
+    click(app, "wood_stack")
+    assert isinstance(app.screen, StackScreen)
+    scene = app.screen.scene
+    for _ in range(80):                                  # lay logs from the left, by keys
+        if scene.stack.done:
+            break
+        st = scene.stack
+        col = min((c for c in range(st.cols - st.current + 1) if st.landing(c) is not None),
+                  key=lambda c: (st.landing(c), c))
+        scene.cursor = col + (st.current - 1) // 2
+        app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, unicode=" "))
+    assert scene.stack.done and scene.stack.score() > 0.8
+    app.screen.layout()
+    app.draw()
+    click(app, "stack:done")
+    assert isinstance(app.screen, WagesScreen) and g.work["book"][0]["job"] == "wood"
+    assert "so neat" in app.popups[0].body
+
+
+def test_the_wage_screen_after_continuing_a_saved_game(app):
+    to_work(app)
+    click(app, "rest")
+    app.save()
+    app.to_title()
+    click(app, "continue")
+    assert isinstance(app.screen, WagesScreen) and app.game.work["week"] == 2
+    app.draw()
+    app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, unicode=""))
+    assert app.popups[0].title == "Menu"
 
 
 # ---- hunting yourself ---------------------------------------------------------------------

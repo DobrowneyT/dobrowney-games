@@ -331,11 +331,9 @@ def dawson(plan, seed=1, **supplies):
     return g, msgs
 
 
-def test_wages():
-    g, _ = dawson("wages")
-    assert g.over == "won"
-    earned = g.money - world.START_MONEY + 2 * 100 * 3          # after a summer's living costs
-    assert 8 * 0.8 * 100 * 3 - 1 <= earned <= 8 * 1.2 * 100 * 3 + 1   # $6.40 to $9.60 a day each
+def test_wages_start_a_season_of_jobs():
+    g, msgs = dawson("wages")
+    assert not g.over and g.work["week"] == 1 and msgs[0].title == "Work for wages"
 
 
 def test_selling_food_in_the_hungry_winter():
@@ -351,7 +349,8 @@ def test_mining_needs_tools():
 
 
 def test_score_rewards_hard_routes():
-    g, _ = dawson("wages")
+    g = at(game(), "dawson", date(1898, 6, 1))
+    g.over = "won"
     easy = engine.score(g)["total"]
     g.visited.append("peace_river")
     assert engine.score(g)["total"] == round(easy * 2)

@@ -9,7 +9,7 @@ import random
 import sys
 from dataclasses import dataclass
 
-from . import engine, goldfields, state, world
+from . import engine, goldfields, professions, state, wages, world
 from .state import Game, new_game
 
 RAILWAY = ["brandon", "regina", "medicine_hat", "calgary"]     # every route starts by train
@@ -82,6 +82,9 @@ def play(route: str, seed: int, plan: str = "wages", packers: bool = True,
             continue
         if goldfields.active(g):
             mine_step(g, rng, tests=prospect)
+            continue
+        if wages.active(g):
+            wages_step(g, rng)
             continue
         weak = any(p.health < 40 or p.sick for p in g.living)
         acts = {a.key: a for a in engine.actions(g)}
@@ -170,6 +173,21 @@ def mine_step(g: Game, rng: random.Random, tests: int = 12) -> None:
     else:
         act = "dig"
     engine.mine_do(g, act, None, rng)
+
+
+def wages_step(g: Game, rng: random.Random) -> None:
+    """The careful worker: rest when anyone is tired, build cabins with a carpenter,
+    shovel when everyone is strong, otherwise cut firewood (or carry freight)."""
+    can = lambda j: not wages.can_do(g, j)    # noqa: E731
+    if any(p.health < 50 for p in g.living):
+        job = "rest"
+    elif professions.has(g, "carpenter") and can("cabins"):
+        job = "cabins"
+    elif all(p.health >= 70 for p in g.living):
+        job = "shovel"
+    else:
+        job = "wood" if can("wood") else "freight"
+    engine.wage_week(g, job, rng)
 
 
 def _last_choices(g: Game) -> list[tuple[str, str]]:

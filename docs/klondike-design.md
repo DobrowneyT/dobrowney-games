@@ -68,7 +68,7 @@ flowchart TD
     Y --> DC["Dawson City"]
     DC --> END{"How do you get rich?"}
     END --> G1["Stake or buy a claim<br/>and mine for gold"]
-    END --> G2["Work for wages<br/>on someone's claim"]
+    END --> G2["Work for wages: 12 weeks<br/>shovel, firewood, freight, cabins<br/>(Dawson's bills come out of the pay)"]
     END --> G3["Open a business:<br/>sell goods, bake, do laundry"]
     G1 --> SCORE["The end: score =<br/>gold + money + party health<br/>+ stories collected"]
     G2 --> SCORE
@@ -121,6 +121,33 @@ always safe. If the party buys, a sharp-eyed traveller may spot the trick (a rep
 most likely, then an older traveller), or the conductor (if the party talked to him) or
 another passenger may stop him; otherwise he takes the $40 and maybe a medicine kit or
 warm clothes. The lesson: if a deal sounds too good to be true, it probably is.
+
+## Working for wages in Dawson
+
+"Work for wages" is a season of SEASON_WEEKS (12) weeks (`wages.py`, `ui/wages.py`). Each
+week the party picks a job: **shovel** on a claim (about $15 a day, very tiring), **cut
+firewood** ($10 a cord, tiring), **carry freight** ($12 a load, more loads some weeks, and
+horses carry more), **build cabins** ($11 a day, $16 with a carpenter), **a week in town**
+(odd jobs, a little rest, and something to see), or **rest**. Pay goes down for travellers
+who are worn out (under 50: half; under 30: they can't work). Every week Dawson's bill
+comes out of the pay: rent ($15 each), and food once the party's own runs out, at Dawson's
+price ($1 a pound before the boats come in July 1898, then 25 cents). The pay book on the
+screen shows each week's pay, bill and what was kept; at the end, what's left is what you
+take home. The lesson: high pay in a dear town doesn't go as far as it looks.
+
+Firewood can be stacked yourself (`core/woodpile.py`, `core/stack_scene.py`): split logs
+1 to 3 spaces long drop into a rack against the clock; each rests on the highest log
+beneath it, so a careless drop leaves a gap. Buyers pay for the space the wood fills: a
+full, neat stack pays up to 40% more, a gappy one less. The quick way is an ordinary
+week. Things happen: a sore back, half pay when a claim runs out of gold, a bonus from a
+steamboat captain, food prices up or down.
+
+A week in town (on wages, or "go to town" on a claim) shows one of Dawson's sights
+(`dawson.py`): Swiftwater Bill buying every egg in town, the cat man, the first steamboat,
+the post office line, the Mounties' woodpile, the mud on Front Street.
+
+Balance (`autoplay.wages_step`): wages are steady (every game pays something, in a narrow
+range) and below a careful miner (`tests/klondike/test_wages.py`).
 
 ## Easter eggs (all from real gold-rush tales)
 

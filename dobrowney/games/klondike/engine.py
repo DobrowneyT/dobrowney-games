@@ -13,7 +13,7 @@ from datetime import timedelta
 
 from dobrowney.core import fishing, hunting, rapids
 
-from . import events, goldfields, portraits, professions, train, voices, world
+from . import events, goldfields, portraits, professions, train, voices, wages, world
 from .people import PEOPLE, people_at
 from .state import FOOD_PER_DAY, Game, Grave, Person
 
@@ -442,10 +442,10 @@ def check_over(g: Game) -> None:
     if not g.living:
         g.over = "lost"
         g.ending = ("Everyone in the party has died. Life on the gold creeks was too hard."
-                    if g.mine else
+                    if g.mine or g.work else
                     "Everyone in the party has died. The trail to the Klondike was too hard.")
         g.write(g.ending)
-    elif g.day > world.latest_date() and not g.mine:      # (in Dawson already: no hurry)
+    elif g.day > world.latest_date() and not (g.mine or g.work):   # (in Dawson: no hurry)
         g.over = "lost"
         g.ending = ("Another winter is coming, and we still haven't reached Dawson. The "
                     "gold rush is over: we'll go home with our stories instead.")
@@ -1038,24 +1038,20 @@ def finish(g: Game, plan: str, rng: random.Random) -> list[Message]:
         goldfields.start(g, rng)
         g.write("We walked out to the gold creeks to look for a claim of our own.")
         return [Message("The gold creeks", MINE_INTRO)]
+    if plan == "wages":
+        wages.start(g)
+        return [Message("Work for wages", WAGES_INTRO)]
     workers = [p for p in g.living if p.health >= 30] or g.living[:1]
     # more (and healthier) hands get more done; a usual party of 3 in good health is 1
     strength = sum(p.health for p in workers) / (100 * world.PARTY_SIZE)
-    if plan == "wages":
-        wage = WAGE_PER_DAY * rng.uniform(0.8, 1.2)          # some claims paid better
-        earned = round(wage * DAWSON_SEASON_DAYS * len(workers))
-        g.money += earned
-        text = (f"Shovelling dirt on other people's claims all summer earned ${earned:,.0f}. "
-                "Hard work, but steady pay!")
-    else:
-        food_money = round(g.supplies["food"] * dawson_food_price(g), 2)
-        g.supplies["food"] = 0
-        shop = rng.randint(500, 3000) * max(strength, 0.3)
-        if professions.has(g, "shopkeeper"):
-            shop *= 1.3
-        g.money += food_money + shop
-        text = (f"You sold your extra food for ${food_money:,.0f} and opened a "
-                f"bakery that earned ${shop:,.0f}. Selling to miners pays!")
+    food_money = round(g.supplies["food"] * dawson_food_price(g), 2)
+    g.supplies["food"] = 0
+    shop = rng.randint(500, 3000) * max(strength, 0.3)
+    if professions.has(g, "shopkeeper"):
+        shop *= 1.3
+    g.money += food_money + shop
+    text = (f"You sold your extra food for ${food_money:,.0f} and opened a "
+            f"bakery that earned ${shop:,.0f}. Selling to miners pays!")
     cost = LIVING_COST_PER_DAY * DAWSON_SEASON_DAYS * len(g.living)
     g.money = round(g.money - min(cost, g.money), 2)
     g.day += timedelta(days=DAWSON_SEASON_DAYS)
@@ -1066,6 +1062,21 @@ def finish(g: Game, plan: str, rng: random.Random) -> list[Message]:
     if g.flag("kitten"):
         g.write("Someone offered us an ounce of gold for our kitten. No way!")
     return [Message("Your summer in the Klondike", g.ending)]
+
+
+WAGES_INTRO = (f"There's plenty of work in Dawson. For {wages.SEASON_WEEKS} weeks, pick a job "
+               "each week: shovel gravel on a claim, cut firewood, carry freight or build "
+               "cabins. But Dawson is a dear town: rent, and food once your own runs out, "
+               "come out of your pay every week. Whatever is left at the end is yours!")
+
+
+def wage_week(g: Game, job: str, rng: random.Random, stack: float | None = None) -> list[Message]:
+    """A week of work for wages (`stack`: the firewood mini-game's score)."""
+    try:
+        reports = wages.week(g, job, rng, stack)
+    except wages.Refused as err:
+        raise Refused(str(err))
+    return mine_messages(g, reports)
 
 
 MINE_INTRO = ("Here are the gold creeks. The claims along the bottoms of the creeks were "

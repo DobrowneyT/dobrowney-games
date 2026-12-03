@@ -17,7 +17,7 @@ Get the sources first (one folder, any location):
 
     python3 tools/make_klondike_sounds.py SOURCES
 
-Sounds marked "made here" in CREDITS.md (splashes, the steam hiss) are generated below
+Sounds marked "made here" in CREDITS.md (splashes, the steam hiss, the log's thunk) are generated below
 from random noise with a fixed seed, so every run gives the same files.
 """
 from __future__ import annotations
@@ -181,6 +181,16 @@ def reel(secs: float = 1.2) -> np.ndarray:
     return out
 
 
+def thunk(secs: float = 0.35) -> np.ndarray:
+    """A split log laid on a woodpile: a hollow wooden knock."""
+    t = np.arange(int(secs * SR)) / SR
+    own = np.random.default_rng(1901)
+    knock = (np.sin(2 * np.pi * 190 * t) + 0.6 * np.sin(2 * np.pi * 410 * t)
+             + 0.3 * np.sin(2 * np.pi * 870 * t)) * np.exp(-t / 0.045)
+    tap = band(own.standard_normal(len(t)).astype(np.float32), 800, 5000) * envelope(secs, 0.001, 0.012)
+    return peak_to(knock + 0.5 * tap, -4)
+
+
 def hiss(secs: float = 1.6) -> np.ndarray:
     """Steam let out of the engine as the train stops."""
     return peak_to(band(noise(secs), 2500, 9000) * envelope(secs, 0.06, 0.45), -1)
@@ -269,6 +279,7 @@ def main(src: Path) -> None:
     save("shot", shot())
     save("splash", plop())
     save("reel", reel())
+    save("thunk", thunk())
 
     # -- loops while travelling
     river = load(c / "Shallow_small_river_with_stony_riverbed.ogg")

@@ -205,6 +205,12 @@ def test_town_buys_food_rest_heals_helpers_cost_wages():
     assert gf.wages(g) == engine.WAGE_PER_DAY * 6 * 2
 
 
+def test_a_week_in_town_shows_a_dawson_sight():
+    g = working()
+    msgs = gf.week(g, "town", Calm())
+    assert len(msgs) >= 2 and any(f.startswith("town:") for f in g.flags)
+
+
 def test_hunger_hurts():
     g = working(food=0)
     healths = [p.health for p in g.living]
@@ -277,7 +283,7 @@ def test_give_up_the_search_and_work_for_wages():
     g = at_creeks()
     money = g.money
     engine.mine_do(g, "wages", None, rng())
-    assert g.over == "won" and not g.mine and g.money > money
+    assert not g.over and not g.mine and g.work["week"] == 1 and g.money == money
     with pytest.raises(engine.Refused):
         engine.mine_do(working(), "wages", None, rng())
 

@@ -6,12 +6,13 @@ from pathlib import Path
 
 import pygame
 
-from .. import cutscenes, engine, goldfields, sounds, state, train
+from .. import cutscenes, engine, goldfields, sounds, state, train, wages
 from ..engine import Message
 from . import pictures, screens
 from .cutscene import CutsceneScreen
 from .goldfields import GoldfieldsScreen
 from .grave import GravePopup
+from .wages import WagesScreen
 from dobrowney.core import audio
 from dobrowney.core import settings_screen
 from dobrowney.core import widgets as w
@@ -142,6 +143,8 @@ class App:
         self.show(msgs, pop=not played)
         if goldfields.active(self.game) and isinstance(self.screen, screens.JourneyScreen):
             self.set_screen(GoldfieldsScreen(self))      # "Work a gold claim": to the creeks
+        elif wages.active(self.game) and not isinstance(self.screen, WagesScreen):
+            self.set_screen(WagesScreen(self))           # "Work for wages": the pay book
         self.screen.layout()
         self.check_over()
 
@@ -168,11 +171,18 @@ class App:
     def continue_game(self) -> None:
         self.game = self.saved_game()
         if self.game:
-            self.set_screen(GoldfieldsScreen(self) if goldfields.active(self.game)
-                            else screens.JourneyScreen(self))
+            self.set_screen(self.game_screen())
             if self.game.pending:
                 self.popup("Welcome back", "You have a decision to make.")
                 self.resume_pending()
+
+    def game_screen(self) -> screens.Screen:
+        """The screen for where the party is: the trail, the gold creeks or a job in town."""
+        if goldfields.active(self.game):
+            return GoldfieldsScreen(self)
+        if wages.active(self.game):
+            return WagesScreen(self)
+        return screens.JourneyScreen(self)
 
     def resume_pending(self) -> None:
         """Re-ask a decision that was waiting when the game was saved."""

@@ -26,7 +26,9 @@ from datetime import timedelta
 
 from . import world
 from .professions import has
-from .state import FOOD_PER_DAY, Game
+from .dawson import HUNGER_PER_DAY, Refused, Report  # noqa: F401 (used as gf.Refused, ...)
+from .dawson import eat as _eat, food_day as _food_day, health as _health, town_sight
+from .state import Game
 
 SEASON_WEEKS = 12
 STAKE_FEE = 15
@@ -265,48 +267,6 @@ def free_stakers(g: Game) -> list[str]:
     return [p.name for p in g.living if p.name not in taken]
 
 
-class Refused(Exception):
-    """Not allowed now; str() says why."""
-
-
-@dataclass
-class Report:
-    title: str
-    text: str
-    choices: list[tuple[str, str]] | None = None
-    died: list[str] | None = None
-
-
-def _food_day(g: Game) -> float:
-    """Food the party eats in a day (less with a cook)."""
-    return FOOD_PER_DAY[g.rations] * len(g.living) * (0.9 if has(g, "cook") else 1.0)
-
-
-def _eat(g: Game, days: int) -> bool:
-    """Eat for `days`; False if the food ran out."""
-    need = round(_food_day(g) * days)
-    if g.supplies["food"] >= need:
-        g.supplies["food"] -= need
-        return True
-    g.supplies["food"] = 0
-    return False
-
-
-HUNGER_PER_DAY = 2
-
-
-def _health(g: Game, change_lo: int, change_hi: int, rng: random.Random, fed: bool,
-            days: int = 7) -> list[str]:
-    """Everyone's health after some days of this; the names of anyone who died."""
-    died = []
-    for p in g.living:
-        change = rng.randint(change_lo, change_hi) - (0 if fed else HUNGER_PER_DAY * days)
-        p.health = max(0, min(100, p.health + change))
-        if not p.alive:
-            died.append(p.name)
-    return died
-
-
 def can_test(g: Game, cid: str) -> str:
     """Why a test hole can't be dug here ('' if it can)."""
     if season_on(g):
@@ -523,6 +483,9 @@ def week(g: Game, action: str, rng: random.Random) -> list[Report]:
         hurt = (-6, -2)
     elif action == "town":
         out.append(Report("To town", _buy_food(g)))
+        sight = town_sight(g, rng)                   # something to see in Dawson
+        if sight:
+            out.append(sight)
         hurt = (-1, 2)
     else:
         text = "You rested all week: mended clothes, slept, and cooked proper meals."

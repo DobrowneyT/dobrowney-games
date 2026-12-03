@@ -14,7 +14,8 @@ LEAVE = {world.TRAIN: "train_leave", world.STEAMER: "ship_leave",
 ARRIVE = {world.TRAIN: "train_arrive", world.STEAMER: "ship_arrive",
           world.RIVERBOAT: "riverboat_arrive"}
 COINS, PAGE, POPUP, SHOT, SPLASH = "coins", "page", "popup", "shot", "splash"
-EFFECTS = sorted({*LEAVE.values(), *ARRIVE.values(), COINS, PAGE, POPUP, SHOT, SPLASH})
+THUNK = "thunk"                     # a log laid on the woodpile (wages: stacking firewood)
+EFFECTS = sorted({*LEAVE.values(), *ARRIVE.values(), COINS, PAGE, POPUP, SHOT, SPLASH, THUNK})
 
 # loops while travelling
 LOOPS = ["train", "steamer", "riverboat", "rowing", "walk", "climb", "walk_snow",

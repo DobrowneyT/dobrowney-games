@@ -54,7 +54,8 @@ dobrowney/core/             shared: widgets.py (colours, fonts, Button, TextFiel
                             any trail game can use them), scenery.py (layers that
                             scroll for ever, rain/snow, day and night), panning.py +
                             pan_scene.py (panning for gold: swirl the pan with the mouse),
-                            rapids.py + rapids_scene.py (steering a boat down rapids)
+                            rapids.py + rapids_scene.py (steering a boat down rapids),
+                            woodpile.py + stack_scene.py (stacking firewood against the clock)
 dobrowney/launchpad/app.py  the picker; runs each game as its own process (music, "New!"
                             badges, remembers the last game: launchpad/state.json)
 dobrowney/launchpad/updates.py  offers new versions via kidgames' files in
@@ -172,6 +173,13 @@ no is safe; buying: a reporter or older traveller may spot it, the conductor may
 if the party talked to him at Brandon, else he takes $40 and maybe a kit); at Regina a $1
 guidebook quiz (good advice or nonsense, `Game.guide`). People at each stop speak; Clara
 Holt, a reporter, waits at Regina as a companion.
+Wages (#36): "Work for wages" in Dawson is a 12-week season (`wages.py`, `ui/wages.py`): a job
+each week (shovel, firewood, freight, cabins, a week in town, rest), Dawson's weekly bill
+(rent, and food once the party's own runs out: `dawson.bill`) out of the pay, a pay book on
+screen. Firewood can be stacked yourself (`core/woodpile.py` rules, `core/stack_scene.py`).
+`dawson.py` holds what the Dawson paths share (Report, Refused, health, the bill, the town
+sights: Swiftwater Bill's eggs, the cat man, ...; also on the claim's town weeks).
+`autoplay.wages_step` plays it; wages stay steady and below a careful miner.
 The party is 2 to 5 travellers (#16); starting money is $150 + $350 each
 (`world.start_money`), and the autoplayer (`autoplay.py 100 PARTY`) wins every route at every size. `autoplay.py` plays every route; a careful robot
 wins all of them with arrival dates close to history.
@@ -208,7 +216,7 @@ Ask these when the owner is around; don't guess.
 
 See the issues (milestone order): next game.
 Also ready (answers in each issue body), not yet placed in that order by the owner:
-#38 (start in July 1897), #36 wages and #37 business in Dawson (#13 closes with them),
+#38 (start in July 1897), #37 business in Dawson (#13 closes with it),
 #40 downloads (Windows, macOS, .deb; built on a version tag), #43 portraits (make two
 looks, painted and pixel, for the owner to compare; search archives for a Métis woman
 and older faces).
